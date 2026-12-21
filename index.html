@@ -221,7 +221,7 @@
           <label class="block cursor-pointer">
             <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'entrada')" />
             <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
-              <i data-lucide="camera-plus" class="w-6 h-6 mb-1"></i>
+              <i data-lucide="camera" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Subir foto(s) de entrada a la nube</span>
             </div>
           </label>
@@ -239,7 +239,7 @@
           <label class="block cursor-pointer">
             <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'salida')" />
             <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
-              <i data-lucide="camera-plus" class="w-6 h-6 mb-1"></i>
+              <i data-lucide="camera" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Subir foto(s) de salida a la nube</span>
             </div>
           </label>
@@ -316,7 +316,6 @@
             <span class="text-[10px] text-neutral-400">Sube a Storage al elegir</span>
           </div>
           <div class="grid grid-cols-3 gap-2">
-            <!-- Foto(s) Canje -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'canje')" />
               <div id="draft-box-canje" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -324,7 +323,6 @@
                 <span class="text-[10px] leading-tight">+ Canje</span>
               </div>
             </label>
-            <!-- Foto(s) Ticket -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'ticket')" />
               <div id="draft-box-ticket" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -332,7 +330,6 @@
                 <span class="text-[10px] leading-tight">+ Ticket</span>
               </div>
             </label>
-            <!-- Foto(s) Cliente -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'cliente')" />
               <div id="draft-box-cliente" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -529,6 +526,16 @@
     let lightboxImages = [];
     let lightboxIndex = 0;
 
+    function safeIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {
+        console.warn('Lucide warning:', e);
+      }
+    }
+
     function getTodayString() {
       const now = new Date();
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -587,7 +594,6 @@
       unsubscribers = [];
     }
 
-    // Comprime a Blob JPEG para subir rápido a Firebase Storage
     function compressToBlob(file, maxWidth = 1024, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -807,7 +813,6 @@
       autoSaveTimer = setTimeout(() => saveCurrentReport(false), 750);
     };
 
-    // Subida inmediata a Storage + acumulación en array + guardado en Firestore
     window.handleMultiPhotoUpload = async (event, field) => {
       const files = Array.from(event.target.files || []);
       event.target.value = '';
@@ -856,7 +861,6 @@
       await saveCurrentReport(false);
     };
 
-    // En canjes, cada foto elegida sube de inmediato a Storage y queda lista para acumularse
     window.handleDraftGiveAwayPhotos = async (event, key) => {
       const files = Array.from(event.target.files || []);
       event.target.value = '';
@@ -899,7 +903,7 @@
           <span class="absolute bottom-0 inset-x-0 bg-black/70 text-[8px] text-white text-center">${p.tag}</span>
         </div>
       `).join('');
-      lucide.createIcons();
+      safeIcons();
     }
 
     window.addGiveAwayEntry = async () => {
@@ -1026,7 +1030,7 @@
           }).join('')
         : `<p class="text-xs text-neutral-400 text-center py-4 bg-white border border-neutral-200 rounded-xl">Aún no hay canjes registrados hoy.</p>`;
 
-      lucide.createIcons();
+      safeIcons();
     }
 
     function renderDemoHistory() {
@@ -1075,19 +1079,27 @@
     };
 
     function subscribeAdminRealtime() {
-      const unsubUsers = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'), (snap) => {
-        allAdminUsers = snap.docs.map((d) => d.data());
-        document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
-        renderAdminUsers();
-      });
+      const unsubUsers = onSnapshot(
+        collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'),
+        (snap) => {
+          allAdminUsers = snap.docs.map((d) => d.data());
+          document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
+          renderAdminUsers();
+        },
+        (err) => showToast('Error usuarios: ' + err.message)
+      );
 
-      const unsubReports = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), (snap) => {
-        allAdminReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-        document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
-        document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
-        document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
-        renderAdminReports();
-      });
+      const unsubReports = onSnapshot(
+        collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
+        (snap) => {
+          allAdminReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
+          document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
+          document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
+          renderAdminReports();
+        },
+        (err) => showToast('Error reportes: ' + err.message)
+      );
 
       unsubscribers.push(unsubUsers, unsubReports);
     }
@@ -1150,7 +1162,7 @@
           </div>
         `;
       }).join('');
-      lucide.createIcons();
+      safeIcons();
     };
 
     function renderAdminUsers() {
@@ -1168,7 +1180,6 @@
       `).join('');
     }
 
-    // Convierte URL de Storage a base64 para incrustar en PPTX
     async function urlToBase64(url) {
       if (url.startsWith('data:')) return url;
       const res = await fetch(url);
@@ -1253,64 +1264,81 @@
     // ==================== AUTH LISTENER ====================
     onAuthStateChanged(auth, async (user) => {
       clearListeners();
-      document.getElementById('global-loader').classList.add('hidden');
-      if (!user) {
-        currentUser = null;
-        currentProfile = null;
+      try {
+        if (!user) {
+          currentUser = null;
+          currentProfile = null;
+          document.getElementById('auth-screen').classList.remove('hidden');
+          document.getElementById('demo-app').classList.add('hidden');
+          document.getElementById('admin-app').classList.add('hidden');
+          safeIcons();
+          return;
+        }
+
+        currentUser = user;
+        const profileRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', user.uid);
+        const profileSnap = await getDoc(profileRef);
+
+        if (profileSnap.exists()) {
+          currentProfile = profileSnap.data();
+        } else {
+          currentProfile = { uid: user.uid, email: user.email, name: 'Demostradora', store: '', role: 'demostradora' };
+          await setDoc(profileRef, currentProfile);
+        }
+
+        document.getElementById('auth-screen').classList.add('hidden');
+
+        if (currentProfile.role === 'admin') {
+          document.getElementById('demo-app').classList.add('hidden');
+          document.getElementById('admin-app').classList.remove('hidden');
+          subscribeAdminRealtime();
+        } else {
+          document.getElementById('admin-app').classList.add('hidden');
+          document.getElementById('demo-app').classList.remove('hidden');
+          renderDraftGiveAwayUI();
+
+          const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
+          const unsubToday = onSnapshot(
+            reportRef,
+            (snap) => {
+              if (snap.exists()) {
+                const remote = normalizeReport(snap.data());
+                if (document.activeElement?.id === 'input-comentarios-pdv') remote.comentariosPDV = currentReport.comentariosPDV;
+                if (document.activeElement?.id === 'input-competencia-notas') remote.competenciaNotas = currentReport.competenciaNotas;
+                currentReport = remote;
+              } else {
+                currentReport = createEmptyReport();
+              }
+              renderDemoUI();
+            },
+            (err) => showToast('Error en tiempo real: ' + err.message)
+          );
+
+          const qHistory = query(
+            collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
+            where('uid', '==', user.uid)
+          );
+          const unsubHistory = onSnapshot(
+            qHistory,
+            (snap) => {
+              myHistoryReports = snap.docs
+                .map((d) => normalizeReport(d.data()))
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+              renderDemoHistory();
+            },
+            (err) => console.warn('Historial listener:', err)
+          );
+
+          unsubscribers.push(unsubToday, unsubHistory);
+        }
+        safeIcons();
+      } catch (err) {
+        console.error('Auth/Init error:', err);
         document.getElementById('auth-screen').classList.remove('hidden');
-        document.getElementById('demo-app').classList.add('hidden');
-        document.getElementById('admin-app').classList.add('hidden');
-        lucide.createIcons();
-        return;
+        showToast('Error al iniciar: ' + err.message);
+      } finally {
+        document.getElementById('global-loader').classList.add('hidden');
       }
-
-      currentUser = user;
-      const profileRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', user.uid);
-      const profileSnap = await getDoc(profileRef);
-
-      if (profileSnap.exists()) {
-        currentProfile = profileSnap.data();
-      } else {
-        currentProfile = { uid: user.uid, email: user.email, name: 'Demostradora', store: '', role: 'demostradora' };
-        await setDoc(profileRef, currentProfile);
-      }
-
-      document.getElementById('auth-screen').classList.add('hidden');
-
-      if (currentProfile.role === 'admin') {
-        document.getElementById('demo-app').classList.add('hidden');
-        document.getElementById('admin-app').classList.remove('hidden');
-        subscribeAdminRealtime();
-      } else {
-        document.getElementById('admin-app').classList.add('hidden');
-        document.getElementById('demo-app').classList.remove('hidden');
-        renderDraftGiveAwayUI();
-
-        const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
-        const unsubToday = onSnapshot(reportRef, (snap) => {
-          if (snap.exists()) {
-            const remote = normalizeReport(snap.data());
-            if (document.activeElement?.id === 'input-comentarios-pdv') remote.comentariosPDV = currentReport.comentariosPDV;
-            if (document.activeElement?.id === 'input-competencia-notas') remote.competenciaNotas = currentReport.competenciaNotas;
-            currentReport = remote;
-          } else {
-            currentReport = createEmptyReport();
-          }
-          renderDemoUI();
-        });
-
-        const qHistory = query(
-          collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
-          where('uid', '==', user.uid)
-        );
-        const unsubHistory = onSnapshot(qHistory, (snap) => {
-          myHistoryReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-          renderDemoHistory();
-        });
-
-        unsubscribers.push(unsubToday, unsubHistory);
-      }
-      lucide.createIcons();
     });
   </script>
 </body>
