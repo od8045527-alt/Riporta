@@ -9,7 +9,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Librería para generar PowerPoint (.pptx) -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <script>
     tailwind.config = {
@@ -79,7 +78,7 @@
         <p id="photo-modal-counter" class="text-[11px] text-white/60"></p>
       </div>
       <div class="flex items-center gap-2">
-        <a id="photo-modal-download" download="riporta-evidencia.jpg" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Descargar foto">
+        <a id="photo-modal-download" target="_blank" rel="noopener" download="riporta-evidencia.jpg" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Abrir / Descargar foto">
           <i data-lucide="download" class="w-5 h-5"></i>
         </a>
         <button onclick="closePhotoModal()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Cerrar">
@@ -172,7 +171,7 @@
     </header>
 
     <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
-      <!-- TAB: INICIO / RESUMEN -->
+      <!-- TAB: INICIO -->
       <section id="demo-tab-home" class="space-y-4">
         <div class="bg-neutral-900 text-white rounded-2xl p-5">
           <div class="flex items-center justify-between">
@@ -211,83 +210,88 @@
 
       <!-- TAB: ASISTENCIA -->
       <section id="demo-tab-asistencia" class="hidden space-y-4">
-        <div class="bg-white border border-neutral-200 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-semibold">Foto de Entrada</h3>
+              <h3 class="text-sm font-semibold">Fotos de Entrada</h3>
               <p id="time-entrada" class="text-xs text-neutral-500">Sin registrar</p>
             </div>
-            <span id="badge-entrada" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Pendiente</span>
+            <span id="badge-entrada" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event, 'entrada')" />
-            <div id="preview-entrada" class="aspect-[4/3] w-full rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden">
-              <i data-lucide="camera" class="w-7 h-7 mb-1.5"></i>
-              <span class="text-xs font-medium">Tomar o subir foto de entrada</span>
+            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'entrada')" />
+            <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
+              <i data-lucide="camera-plus" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-medium">Subir foto(s) de entrada a la nube</span>
             </div>
           </label>
+          <div id="gallery-entrada" class="grid grid-cols-3 gap-2"></div>
         </div>
 
-        <div class="bg-white border border-neutral-200 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-semibold">Foto de Salida</h3>
+              <h3 class="text-sm font-semibold">Fotos de Salida</h3>
               <p id="time-salida" class="text-xs text-neutral-500">Sin registrar</p>
             </div>
-            <span id="badge-salida" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Pendiente</span>
+            <span id="badge-salida" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event, 'salida')" />
-            <div id="preview-salida" class="aspect-[4/3] w-full rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden">
-              <i data-lucide="camera" class="w-7 h-7 mb-1.5"></i>
-              <span class="text-xs font-medium">Tomar o subir foto de salida</span>
+            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'salida')" />
+            <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
+              <i data-lucide="camera-plus" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-medium">Subir foto(s) de salida a la nube</span>
             </div>
           </label>
+          <div id="gallery-salida" class="grid grid-cols-3 gap-2"></div>
         </div>
       </section>
 
       <!-- TAB: ANAQUEL -->
       <section id="demo-tab-anaquel" class="hidden space-y-4">
-        <div class="bg-white border border-neutral-200 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold">Anaquel Inicial</h3>
-            <span id="badge-anaquelInicial" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Pendiente</span>
+            <span id="badge-anaquelInicial" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event, 'anaquelInicial')" />
-            <div id="preview-anaquelInicial" class="aspect-[4/3] w-full rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden">
-              <i data-lucide="layout-grid" class="w-7 h-7 mb-1.5"></i>
-              <span class="text-xs font-medium">Subir foto de anaquel inicial</span>
+            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelInicial')" />
+            <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
+              <i data-lucide="layout-grid" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-medium">Agregar foto(s) de anaquel inicial</span>
             </div>
           </label>
+          <div id="gallery-anaquelInicial" class="grid grid-cols-3 gap-2"></div>
         </div>
 
-        <div class="bg-white border border-neutral-200 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
+        <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold">Anaquel Final</h3>
-            <span id="badge-anaquelFinal" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Pendiente</span>
+            <span id="badge-anaquelFinal" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event, 'anaquelFinal')" />
-            <div id="preview-anaquelFinal" class="aspect-[4/3] w-full rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden">
-              <i data-lucide="check-square" class="w-7 h-7 mb-1.5"></i>
-              <span class="text-xs font-medium">Subir foto de anaquel final</span>
+            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelFinal')" />
+            <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
+              <i data-lucide="check-square" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-medium">Agregar foto(s) de anaquel final</span>
             </div>
           </label>
+          <div id="gallery-anaquelFinal" class="grid grid-cols-3 gap-2"></div>
         </div>
 
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold">Competencia</h3>
-            <span id="badge-competencia" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">Pendiente</span>
+            <span id="badge-competencia" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event, 'competencia')" />
-            <div id="preview-competencia" class="aspect-[4/3] w-full rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden">
-              <i data-lucide="eye" class="w-7 h-7 mb-1.5"></i>
-              <span class="text-xs font-medium">Subir foto de competencia</span>
+            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'competencia')" />
+            <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
+              <i data-lucide="eye" class="w-6 h-6 mb-1"></i>
+              <span class="text-xs font-medium">Agregar foto(s) de competencia</span>
             </div>
           </label>
+          <div id="gallery-competencia" class="grid grid-cols-3 gap-2"></div>
           <textarea id="input-competencia-notas" rows="3" placeholder="Notas sobre precios, promociones o exhibiciones de la competencia..." class="w-full px-3 py-2 text-xs bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" oninput="onTextFieldChange('competenciaNotas', this.value)"></textarea>
         </div>
       </section>
@@ -307,30 +311,37 @@
         </div>
 
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
-          <h3 class="text-sm font-semibold">Nuevo Canje de Give Away</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Nuevo Canje de Give Away</h3>
+            <span class="text-[10px] text-neutral-400">Sube a Storage al elegir</span>
+          </div>
           <div class="grid grid-cols-3 gap-2">
+            <!-- Foto(s) Canje -->
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'canje')" />
-              <div id="draft-preview-canje" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
+              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'canje')" />
+              <div id="draft-box-canje" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="gift" class="w-5 h-5 mb-1"></i>
-                <span class="text-[10px] leading-tight">Foto Canje</span>
+                <span class="text-[10px] leading-tight">+ Canje</span>
               </div>
             </label>
+            <!-- Foto(s) Ticket -->
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'ticket')" />
-              <div id="draft-preview-ticket" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
+              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'ticket')" />
+              <div id="draft-box-ticket" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="receipt" class="w-5 h-5 mb-1"></i>
-                <span class="text-[10px] leading-tight">Foto Ticket</span>
+                <span class="text-[10px] leading-tight">+ Ticket</span>
               </div>
             </label>
+            <!-- Foto(s) Cliente -->
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'cliente')" />
-              <div id="draft-preview-cliente" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
+              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'cliente')" />
+              <div id="draft-box-cliente" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="user-check" class="w-5 h-5 mb-1"></i>
-                <span class="text-[10px] leading-tight">Foto Cliente</span>
+                <span class="text-[10px] leading-tight">+ Cliente</span>
               </div>
             </label>
           </div>
+          <div id="draft-thumbs-row" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
           <button onclick="addGiveAwayEntry()" class="w-full py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold active:scale-[0.99] transition">
             Registrar Canje (descuenta 1 restante)
           </button>
@@ -418,7 +429,6 @@
     </header>
 
     <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
-      <!-- Métricas -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white border border-neutral-200 rounded-2xl p-4">
           <p class="text-[11px] text-neutral-500">Reportes</p>
@@ -438,13 +448,11 @@
         </div>
       </div>
 
-      <!-- Tabs Admin -->
       <div class="flex gap-2">
         <button onclick="switchAdminTab('reports')" id="admin-tab-btn-reports" class="px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-900 text-white">Reportes</button>
         <button onclick="switchAdminTab('users')" id="admin-tab-btn-users" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600">Usuarios</button>
       </div>
 
-      <!-- Lista de reportes -->
       <section id="admin-section-reports" class="space-y-3">
         <div class="flex flex-col sm:flex-row gap-2">
           <input type="text" id="admin-search" oninput="renderAdminReports()" placeholder="Buscar por nombre o tienda..." class="flex-1 px-3.5 py-2.5 text-xs bg-white border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" />
@@ -454,7 +462,6 @@
         <div id="admin-reports-list" class="space-y-4"></div>
       </section>
 
-      <!-- Lista de usuarios -->
       <section id="admin-section-users" class="hidden space-y-3">
         <div id="admin-users-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </section>
@@ -481,6 +488,13 @@
       where,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getStorage,
+      ref,
+      uploadBytes,
+      getDownloadURL,
+      deleteObject
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCjjB23tEx9s5j23JgbYBTv6tFbPKPBo1g",
@@ -496,6 +510,9 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const PHOTO_FIELDS = ['entrada', 'salida', 'anaquelInicial', 'anaquelFinal', 'competencia'];
 
     let authMode = 'login';
     let currentUser = null;
@@ -503,13 +520,12 @@
     let todayStr = getTodayString();
     let currentReport = createEmptyReport();
     let myHistoryReports = [];
-    let draftGiveAway = { canje: null, ticket: null, cliente: null };
+    let draftGiveAway = { canje: [], ticket: [], cliente: [] };
     let allAdminReports = [];
     let allAdminUsers = [];
     let autoSaveTimer = null;
     let unsubscribers = [];
 
-    // Lightbox gallery state
     let lightboxImages = [];
     let lightboxIndex = 0;
 
@@ -528,13 +544,13 @@
         name: currentProfile?.name || '',
         store: currentProfile?.store || '',
         date: todayStr,
-        entrada: null,
+        entrada: [],
         entradaTime: null,
-        salida: null,
+        salida: [],
         salidaTime: null,
-        anaquelInicial: null,
-        anaquelFinal: null,
-        competencia: null,
+        anaquelInicial: [],
+        anaquelFinal: [],
+        competencia: [],
         competenciaNotas: '',
         giveAwaysRestantes: 0,
         giveAwaysCanjes: [],
@@ -543,12 +559,36 @@
       };
     }
 
+    function normalizeReport(raw) {
+      const base = createEmptyReport();
+      const merged = { ...base, ...raw };
+      PHOTO_FIELDS.forEach((f) => {
+        if (Array.isArray(merged[f])) {
+          merged[f] = merged[f].map((item) =>
+            typeof item === 'string' ? { url: item, path: null, time: '' } : item
+          );
+        } else if (merged[f]) {
+          merged[f] = [{ url: merged[f], path: null, time: '' }];
+        } else {
+          merged[f] = [];
+        }
+      });
+      merged.giveAwaysCanjes = (merged.giveAwaysCanjes || []).map((c) => ({
+        ...c,
+        canje: Array.isArray(c.canje) ? c.canje : (c.canje ? [{ url: c.canje, path: null }] : []),
+        ticket: Array.isArray(c.ticket) ? c.ticket : (c.ticket ? [{ url: c.ticket, path: null }] : []),
+        cliente: Array.isArray(c.cliente) ? c.cliente : (c.cliente ? [{ url: c.cliente, path: null }] : []),
+      }));
+      return merged;
+    }
+
     function clearListeners() {
       unsubscribers.forEach((fn) => fn && fn());
       unsubscribers = [];
     }
 
-    function compressImage(file, maxWidth = 720, quality = 0.6) {
+    // Comprime a Blob JPEG para subir rápido a Firebase Storage
+    function compressToBlob(file, maxWidth = 1024, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -564,7 +604,11 @@
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+            canvas.toBlob(
+              (blob) => (blob ? resolve(blob) : reject(new Error('No se pudo comprimir'))),
+              'image/jpeg',
+              quality
+            );
           };
           img.onerror = reject;
           img.src = e.target.result;
@@ -574,6 +618,16 @@
       });
     }
 
+    async function uploadPhotoToStorage(file, folder) {
+      const blob = await compressToBlob(file);
+      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const path = `artifacts/${APP_ID}/reports/${currentUser.uid}/${todayStr}/${folder}/${fileName}`;
+      const storageRef = ref(storage, path);
+      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+      const url = await getDownloadURL(storageRef);
+      return { url, path, time: getCurrentTimeString() };
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       document.getElementById('toast-text').textContent = msg;
@@ -581,14 +635,14 @@
       setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
-    function setSaveIndicator(saving) {
+    function setSaveIndicator(saving, text = 'Guardando...') {
       const lbl = document.getElementById('save-status-label');
       const dot = document.getElementById('sync-dot');
       const pdv = document.getElementById('pdv-save-badge');
       if (saving) {
-        if (lbl) lbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Guardando...`;
+        if (lbl) lbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> ${text}`;
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-        if (pdv) pdv.textContent = 'Guardando cambios...';
+        if (pdv) pdv.textContent = text;
       } else {
         if (lbl) lbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Guardado`;
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
@@ -661,8 +715,9 @@
       signOut(auth);
     };
 
-    // ==================== LIGHTBOX GALERÍA ====================
+    // ==================== LIGHTBOX ====================
     function extractReportPhotos(r) {
+      const norm = normalizeReport(r);
       const items = [];
       const mapping = [
         { key: 'entrada', label: 'Entrada' },
@@ -672,15 +727,15 @@
         { key: 'competencia', label: 'Competencia' },
       ];
       mapping.forEach((m) => {
-        if (r[m.key]) {
-          items.push({ src: r[m.key], label: `${m.label} · ${r.name || ''} (${r.date || ''})` });
-        }
+        (norm[m.key] || []).forEach((p, idx) => {
+          items.push({ src: p.url, label: `${m.label} #${idx + 1} · ${norm.name || ''} (${norm.date || ''})` });
+        });
       });
-      (r.giveAwaysCanjes || []).forEach((c, idx) => {
+      (norm.giveAwaysCanjes || []).forEach((c, idx) => {
         ['canje', 'ticket', 'cliente'].forEach((k) => {
-          if (c[k]) {
-            items.push({ src: c[k], label: `Canje #${idx + 1} (${k}) · ${r.name || ''} (${r.date || ''})` });
-          }
+          (c[k] || []).forEach((p, pIdx) => {
+            items.push({ src: p.url, label: `Canje #${idx + 1} ${k} #${pIdx + 1} · ${norm.name || ''} (${norm.date || ''})` });
+          });
         });
       });
       return items;
@@ -749,24 +804,49 @@
       currentReport[field] = value;
       setSaveIndicator(true);
       clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(() => {
-        saveCurrentReport(false);
-      }, 750);
+      autoSaveTimer = setTimeout(() => saveCurrentReport(false), 750);
     };
 
-    window.handlePhotoUpload = async (event, field) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
+    // Subida inmediata a Storage + acumulación en array + guardado en Firestore
+    window.handleMultiPhotoUpload = async (event, field) => {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (!files.length || !currentUser) return;
+
+      setSaveIndicator(true, `Subiendo ${files.length}...`);
       try {
-        const dataUrl = await compressImage(file);
-        currentReport[field] = dataUrl;
-        if (field === 'entrada') currentReport.entradaTime = getCurrentTimeString();
-        if (field === 'salida') currentReport.salidaTime = getCurrentTimeString();
+        currentReport[field] = currentReport[field] || [];
+        for (const file of files) {
+          const uploaded = await uploadPhotoToStorage(file, field);
+          currentReport[field].push(uploaded);
+        }
+        if (field === 'entrada' && !currentReport.entradaTime) currentReport.entradaTime = getCurrentTimeString();
+        if (field === 'salida' && !currentReport.salidaTime) currentReport.salidaTime = getCurrentTimeString();
+
         renderDemoUI();
         await saveCurrentReport(false);
-        showToast('Foto guardada en tiempo real');
+        showToast(`${files.length} foto(s) subida(s) a la nube`);
       } catch (e) {
-        showToast('Error al procesar la imagen');
+        console.error(e);
+        setSaveIndicator(false);
+        showToast('Error al subir foto a Storage');
+      }
+    };
+
+    window.deleteReportPhoto = async (field, index) => {
+      const list = currentReport[field] || [];
+      const item = list[index];
+      if (!item) return;
+      try {
+        if (item.path) {
+          await deleteObject(ref(storage, item.path)).catch(() => {});
+        }
+        list.splice(index, 1);
+        renderDemoUI();
+        await saveCurrentReport(false);
+        showToast('Foto eliminada');
+      } catch (e) {
+        showToast('No se pudo eliminar la foto');
       }
     };
 
@@ -776,42 +856,71 @@
       await saveCurrentReport(false);
     };
 
-    window.handleDraftGiveAwayPhoto = async (event, key) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
+    // En canjes, cada foto elegida sube de inmediato a Storage y queda lista para acumularse
+    window.handleDraftGiveAwayPhotos = async (event, key) => {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (!files.length || !currentUser) return;
+
+      setSaveIndicator(true, 'Subiendo canje...');
       try {
-        const dataUrl = await compressImage(file, 580, 0.58);
-        draftGiveAway[key] = dataUrl;
-        document.getElementById(`draft-preview-${key}`).innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover" />`;
+        for (const file of files) {
+          const uploaded = await uploadPhotoToStorage(file, `canjes/${key}`);
+          draftGiveAway[key].push(uploaded);
+        }
+        setSaveIndicator(false);
+        renderDraftGiveAwayUI();
+        showToast(`${files.length} foto(s) lista(s) en ${key}`);
       } catch (e) {
-        showToast('Error al cargar foto');
+        setSaveIndicator(false);
+        showToast('Error al subir foto de canje');
       }
     };
 
+    function renderDraftGiveAwayUI() {
+      ['canje', 'ticket', 'cliente'].forEach((k) => {
+        const count = draftGiveAway[k].length;
+        const label = k === 'canje' ? 'Canje' : k === 'ticket' ? 'Ticket' : 'Cliente';
+        const icon = k === 'canje' ? 'gift' : k === 'ticket' ? 'receipt' : 'user-check';
+        document.getElementById(`draft-box-${k}`).innerHTML = `
+          <i data-lucide="${icon}" class="w-5 h-5 mb-1 ${count ? 'text-neutral-900' : ''}"></i>
+          <span class="text-[10px] font-medium ${count ? 'text-neutral-900' : ''}">+ ${label} (${count})</span>
+        `;
+      });
+
+      const allDraft = [
+        ...draftGiveAway.canje.map((p) => ({ ...p, tag: 'Canje' })),
+        ...draftGiveAway.ticket.map((p) => ({ ...p, tag: 'Ticket' })),
+        ...draftGiveAway.cliente.map((p) => ({ ...p, tag: 'Cliente' })),
+      ];
+      document.getElementById('draft-thumbs-row').innerHTML = allDraft.map((p) => `
+        <div class="relative w-14 h-14 shrink-0 rounded-lg overflow-hidden border border-neutral-200">
+          <img src="${p.url}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-0 inset-x-0 bg-black/70 text-[8px] text-white text-center">${p.tag}</span>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
     window.addGiveAwayEntry = async () => {
-      if (!draftGiveAway.canje && !draftGiveAway.ticket && !draftGiveAway.cliente) {
-        showToast('Agrega al menos una foto para registrar el canje');
+      const total = draftGiveAway.canje.length + draftGiveAway.ticket.length + draftGiveAway.cliente.length;
+      if (!total) {
+        showToast('Sube al menos una foto para registrar el canje');
         return;
       }
       currentReport.giveAwaysCanjes = currentReport.giveAwaysCanjes || [];
       currentReport.giveAwaysCanjes.unshift({
         id: Date.now(),
         time: getCurrentTimeString(),
-        ...draftGiveAway
+        canje: [...draftGiveAway.canje],
+        ticket: [...draftGiveAway.ticket],
+        cliente: [...draftGiveAway.cliente]
       });
       if (currentReport.giveAwaysRestantes > 0) {
         currentReport.giveAwaysRestantes -= 1;
       }
-      draftGiveAway = { canje: null, ticket: null, cliente: null };
-      ['canje', 'ticket', 'cliente'].forEach((k) => {
-        const label = k === 'canje' ? 'Foto Canje' : k === 'ticket' ? 'Foto Ticket' : 'Foto Cliente';
-        const icon = k === 'canje' ? 'gift' : k === 'ticket' ? 'receipt' : 'user-check';
-        document.getElementById(`draft-preview-${k}`).innerHTML = `
-          <i data-lucide="${icon}" class="w-5 h-5 mb-1"></i>
-          <span class="text-[10px] leading-tight">${label}</span>
-        `;
-      });
-      lucide.createIcons();
+      draftGiveAway = { canje: [], ticket: [], cliente: [] };
+      renderDraftGiveAwayUI();
       renderDemoUI();
       await saveCurrentReport(true);
     };
@@ -835,21 +944,25 @@
       }
     };
 
-    function renderPhotoPreview(field) {
-      const container = document.getElementById(`preview-${field}`);
+    function renderMultiGallery(field) {
+      const container = document.getElementById(`gallery-${field}`);
       const badge = document.getElementById(`badge-${field}`);
-      if (!container) return;
-      if (currentReport[field]) {
-        container.innerHTML = `<img src="${currentReport[field]}" class="w-full h-full object-cover" />`;
-        container.classList.remove('border-dashed');
-        if (badge) {
-          badge.textContent = 'Listo';
-          badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
-        }
-      } else if (badge) {
-        badge.textContent = 'Pendiente';
-        badge.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500';
+      const list = currentReport[field] || [];
+      if (badge) {
+        badge.textContent = `${list.length} foto${list.length === 1 ? '' : 's'}`;
+        badge.className = list.length
+          ? 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
+          : 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500';
       }
+      if (!container) return;
+      container.innerHTML = list.map((p, idx) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden border border-neutral-200 bg-neutral-100">
+          <img src="${p.url}" onclick="openPhotoModal('${p.url}', '${field} #${idx + 1}')" class="w-full h-full object-cover cursor-pointer" />
+          <button onclick="deleteReportPhoto('${field}', ${idx})" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center" title="Eliminar foto">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `).join('');
     }
 
     function renderDemoUI() {
@@ -860,29 +973,25 @@
       document.getElementById('stat-salida').textContent = currentReport.salidaTime || '—';
       document.getElementById('stat-giveaways').textContent = currentReport.giveAwaysRestantes ?? 0;
 
-      document.getElementById('time-entrada').textContent = currentReport.entradaTime ? `Registrada: ${currentReport.entradaTime}` : 'Sin registrar';
-      document.getElementById('time-salida').textContent = currentReport.salidaTime ? `Registrada: ${currentReport.salidaTime}` : 'Sin registrar';
+      document.getElementById('time-entrada').textContent = currentReport.entradaTime ? `Primera entrada: ${currentReport.entradaTime}` : 'Sin registrar';
+      document.getElementById('time-salida').textContent = currentReport.salidaTime ? `Primera salida: ${currentReport.salidaTime}` : 'Sin registrar';
 
-      ['entrada', 'salida', 'anaquelInicial', 'anaquelFinal', 'competencia'].forEach(renderPhotoPreview);
+      PHOTO_FIELDS.forEach(renderMultiGallery);
 
       const compInput = document.getElementById('input-competencia-notas');
-      if (document.activeElement !== compInput) {
-        compInput.value = currentReport.competenciaNotas || '';
-      }
+      if (document.activeElement !== compInput) compInput.value = currentReport.competenciaNotas || '';
       const pdvInput = document.getElementById('input-comentarios-pdv');
-      if (document.activeElement !== pdvInput) {
-        pdvInput.value = currentReport.comentariosPDV || '';
-      }
+      if (document.activeElement !== pdvInput) pdvInput.value = currentReport.comentariosPDV || '';
       document.getElementById('giveaways-count').textContent = currentReport.giveAwaysRestantes ?? 0;
 
       const checks = [
-        { label: 'Foto de Entrada', done: !!currentReport.entrada },
-        { label: 'Anaquel Inicial', done: !!currentReport.anaquelInicial },
-        { label: 'Anaquel Final', done: !!currentReport.anaquelFinal },
-        { label: 'Competencia', done: !!currentReport.competencia },
+        { label: 'Fotos de Entrada', done: (currentReport.entrada?.length || 0) > 0 },
+        { label: 'Anaquel Inicial', done: (currentReport.anaquelInicial?.length || 0) > 0 },
+        { label: 'Anaquel Final', done: (currentReport.anaquelFinal?.length || 0) > 0 },
+        { label: 'Competencia', done: (currentReport.competencia?.length || 0) > 0 },
         { label: 'Canjes de Give Aways', done: (currentReport.giveAwaysCanjes?.length || 0) > 0 },
         { label: 'Comentarios PDV', done: !!(currentReport.comentariosPDV?.trim()) },
-        { label: 'Foto de Salida', done: !!currentReport.salida },
+        { label: 'Fotos de Salida', done: (currentReport.salida?.length || 0) > 0 },
       ];
       document.getElementById('checklist-container').innerHTML = checks.map((c) => `
         <div class="flex items-center justify-between py-1">
@@ -895,20 +1004,26 @@
 
       const canjes = currentReport.giveAwaysCanjes || [];
       document.getElementById('giveaways-list').innerHTML = canjes.length
-        ? canjes.map((c) => `
-          <div class="bg-white border border-neutral-200 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold">Canje</span>
-              <span class="text-neutral-400">${c.time || ''}</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              ${['canje', 'ticket', 'cliente'].map((k) => c[k]
-                ? `<img src="${c[k]}" onclick="openPhotoModal('${c[k]}', 'Foto de ${k}')" class="aspect-square rounded-lg object-cover cursor-pointer border border-neutral-100" />`
-                : `<div class="aspect-square rounded-lg bg-neutral-50 border border-neutral-100 flex items-center justify-center text-[10px] text-neutral-400">Sin ${k}</div>`
-              ).join('')}
-            </div>
-          </div>
-        `).join('')
+        ? canjes.map((c) => {
+            const imgs = [
+              ...(c.canje || []).map((p) => ({ ...p, tag: 'Canje' })),
+              ...(c.ticket || []).map((p) => ({ ...p, tag: 'Ticket' })),
+              ...(c.cliente || []).map((p) => ({ ...p, tag: 'Cliente' })),
+            ];
+            return `
+              <div class="bg-white border border-neutral-200 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold">Canje (${imgs.length} fotos)</span>
+                  <span class="text-neutral-400">${c.time || ''}</span>
+                </div>
+                <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                  ${imgs.map((p) => `
+                    <img src="${p.url}" onclick="openPhotoModal('${p.url}', '${p.tag}')" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-100" />
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')
         : `<p class="text-xs text-neutral-400 text-center py-4 bg-white border border-neutral-200 rounded-xl">Aún no hay canjes registrados hoy.</p>`;
 
       lucide.createIcons();
@@ -946,7 +1061,7 @@
       }).join('');
     }
 
-    // ==================== ADMIN (TIEMPO REAL) ====================
+    // ==================== ADMIN ====================
     window.switchAdminTab = (tab) => {
       const isReports = tab === 'reports';
       document.getElementById('admin-section-reports').classList.toggle('hidden', !isReports);
@@ -967,7 +1082,7 @@
       });
 
       const unsubReports = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), (snap) => {
-        allAdminReports = snap.docs.map((d) => d.data()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        allAdminReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
         document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
         document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
@@ -1003,7 +1118,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h4 class="text-base font-semibold">${r.name || 'Demostradora'}</h4>
-                <p class="text-xs text-neutral-500">${r.store || 'PDV'} · ${r.date}</p>
+                <p class="text-xs text-neutral-500">${r.store || 'PDV'} · ${r.date} · ${photos.length} fotos</p>
               </div>
               <div class="flex flex-wrap items-center gap-2 text-[11px]">
                 <span class="px-2.5 py-1 rounded-full bg-neutral-100">In: ${r.entradaTime || '—'}</span>
@@ -1019,7 +1134,7 @@
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
                 ${photos.map((p, idx) => `
                   <div class="group relative aspect-[4/3] rounded-xl overflow-hidden border border-neutral-200 cursor-pointer bg-neutral-50" onclick="openReportGallery('admin', '${rid}', ${idx})">
-                    <img src="${p.src}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <img src="${p.src}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-1.5">
                       <p class="text-[10px] text-white font-medium truncate">${p.label.split('·')[0].trim()}</p>
                     </div>
@@ -1053,7 +1168,20 @@
       `).join('');
     }
 
-    // ==================== GENERADOR DE POWERPOINT (.pptx) ====================
+    // Convierte URL de Storage a base64 para incrustar en PPTX
+    async function urlToBase64(url) {
+      if (url.startsWith('data:')) return url;
+      const res = await fetch(url);
+      const blob = await res.blob();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // ==================== POWERPOINT (.pptx) ====================
     window.exportPowerPoint = async (singleReportId = null) => {
       const targetReports = singleReportId
         ? allAdminReports.filter((r) => `${r.uid}_${r.date}` === singleReportId)
@@ -1071,124 +1199,44 @@
         pptx.author = 'RIPORTA';
         pptx.title = 'Reporte de Demostradoras RIPORTA';
 
-        // Portada Editorial
         const cover = pptx.addSlide();
         cover.background = { color: '0A0A0A' };
-        cover.addText('RIPORTA', {
-          x: 0.7, y: 1.7, w: 8.6, h: 1.1,
-          fontSize: 54, bold: true, color: 'FFFFFF', fontFace: 'Georgia', charSpacing: 8
-        });
-        cover.addText('REPORTE EJECUTIVO DE DEMOSTRADORAS', {
-          x: 0.75, y: 2.85, w: 8.5, h: 0.4,
-          fontSize: 14, color: 'A1A1AA', fontFace: 'Arial', charSpacing: 3
-        });
-        cover.addShape(pptx.ShapeType.line, {
-          x: 0.75, y: 3.4, w: 2.2, h: 0, line: { color: 'FFFFFF', width: 2 }
-        });
+        cover.addText('RIPORTA', { x: 0.7, y: 1.7, w: 8.6, h: 1.1, fontSize: 54, bold: true, color: 'FFFFFF', fontFace: 'Georgia', charSpacing: 8 });
+        cover.addText('REPORTE EJECUTIVO DE DEMOSTRADORAS', { x: 0.75, y: 2.85, w: 8.5, h: 0.4, fontSize: 14, color: 'A1A1AA', fontFace: 'Arial', charSpacing: 3 });
+        cover.addShape(pptx.ShapeType.line, { x: 0.75, y: 3.4, w: 2.2, h: 0, line: { color: 'FFFFFF', width: 2 } });
         const totalCanjes = targetReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
-        cover.addText(
-          `Fecha de generación: ${todayStr}\nReportes incluidos: ${targetReports.length}  |  Total de canjes: ${totalCanjes}`,
-          { x: 0.75, y: 3.7, w: 8.5, h: 0.8, fontSize: 12, color: 'D4D4D8', fontFace: 'Arial' }
-        );
+        cover.addText(`Fecha: ${todayStr}  |  Reportes: ${targetReports.length}  |  Canjes: ${totalCanjes}`, { x: 0.75, y: 3.7, w: 8.5, h: 0.6, fontSize: 12, color: 'D4D4D8' });
 
-        // Diapositiva por cada reporte
         for (const r of targetReports) {
           const slide = pptx.addSlide();
           slide.background = { color: 'FAFAFA' };
-
-          // Barra superior negra
           slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.85, fill: { color: '0A0A0A' } });
-          slide.addText(`${r.name || 'Demostradora'}  —  ${r.store || 'PDV'}`, {
-            x: 0.4, y: 0.15, w: 6.8, h: 0.5, fontSize: 18, bold: true, color: 'FFFFFF', fontFace: 'Arial'
-          });
-          slide.addText(r.date || '', {
-            x: 7.5, y: 0.2, w: 2.1, h: 0.4, fontSize: 13, color: 'D4D4D8', align: 'right', fontFace: 'Arial'
-          });
+          slide.addText(`${r.name || 'Demostradora'}  —  ${r.store || 'PDV'}`, { x: 0.4, y: 0.15, w: 6.8, h: 0.5, fontSize: 18, bold: true, color: 'FFFFFF' });
+          slide.addText(r.date || '', { x: 7.5, y: 0.2, w: 2.1, h: 0.4, fontSize: 13, color: 'D4D4D8', align: 'right' });
 
-          // Panel izquierdo: datos y comentarios
-          slide.addShape(pptx.ShapeType.roundRect, {
-            x: 0.35, y: 1.05, w: 2.95, h: 4.25,
-            fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }, rectRadius: 0.1
-          });
-          slide.addText('RESUMEN DE JORNADA', {
-            x: 0.52, y: 1.2, w: 2.6, h: 0.3, fontSize: 9, bold: true, color: '71717A'
-          });
-          slide.addText(
-            `Entrada: ${r.entradaTime || '—'}\nSalida: ${r.salidaTime || '—'}\nGive Aways rest.: ${r.giveAwaysRestantes ?? 0}\nCanjes realizados: ${r.giveAwaysCanjes?.length || 0}`,
-            { x: 0.52, y: 1.5, w: 2.6, h: 1.15, fontSize: 11, color: '18181B', lineSpacingMultiple: 1.35 }
-          );
+          slide.addShape(pptx.ShapeType.roundRect, { x: 0.35, y: 1.05, w: 2.95, h: 4.25, fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }, rectRadius: 0.1 });
+          slide.addText('RESUMEN', { x: 0.52, y: 1.2, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A' });
+          slide.addText(`Entrada: ${r.entradaTime || '—'}\nSalida: ${r.salidaTime || '—'}\nGA rest.: ${r.giveAwaysRestantes ?? 0}\nCanjes: ${r.giveAwaysCanjes?.length || 0}`, { x: 0.52, y: 1.48, w: 2.6, h: 1.15, fontSize: 11, color: '18181B' });
+          slide.addText('COMPETENCIA', { x: 0.52, y: 2.75, w: 2.6, h: 0.22, fontSize: 9, bold: true, color: '71717A' });
+          slide.addText(r.competenciaNotas || 'Sin notas.', { x: 0.52, y: 3.0, w: 2.6, h: 0.9, fontSize: 9.5, color: '3F3F46', valign: 'top' });
+          slide.addText('COMENTARIOS PDV', { x: 0.52, y: 4.0, w: 2.6, h: 0.22, fontSize: 9, bold: true, color: '71717A' });
+          slide.addText(r.comentariosPDV || 'Sin comentarios.', { x: 0.52, y: 4.25, w: 2.6, h: 0.95, fontSize: 9.5, color: '3F3F46', valign: 'top' });
 
-          slide.addText('COMPETENCIA', {
-            x: 0.52, y: 2.75, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A'
-          });
-          slide.addText(r.competenciaNotas || 'Sin notas registradas.', {
-            x: 0.52, y: 3.0, w: 2.6, h: 0.9, fontSize: 9.5, color: '3F3F46', valign: 'top'
-          });
-
-          slide.addText('COMENTARIOS PDV', {
-            x: 0.52, y: 4.0, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A'
-          });
-          slide.addText(r.comentariosPDV || 'Sin comentarios registrados.', {
-            x: 0.52, y: 4.25, w: 2.6, h: 0.95, fontSize: 9.5, color: '3F3F46', valign: 'top'
-          });
-
-          // Panel derecho: Cuadrícula de fotos (hasta 6 en la diapositiva principal)
           const photos = extractReportPhotos(r);
           const firstBatch = photos.slice(0, 6);
-          const cols = 3;
-          const startX = 3.55;
-          const startY = 1.1;
-          const boxW = 1.95;
-          const boxH = 1.85;
-          const gapX = 0.16;
-          const gapY = 0.22;
-
-          firstBatch.forEach((p, idx) => {
-            const col = idx % cols;
-            const row = Math.floor(idx / cols);
-            const x = startX + col * (boxW + gapX);
-            const y = startY + row * (boxH + gapY);
-
-            slide.addShape(pptx.ShapeType.rect, {
-              x, y, w: boxW, h: boxH, fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }
-            });
-            slide.addImage({
-              data: p.src, x: x + 0.05, y: y + 0.05, w: boxW - 0.1, h: boxH - 0.35,
-              sizing: { type: 'contain', w: boxW - 0.1, h: boxH - 0.35 }
-            });
-            slide.addText(p.label.split('·')[0].trim(), {
-              x: x + 0.05, y: y + boxH - 0.28, w: boxW - 0.1, h: 0.24,
-              fontSize: 8.5, bold: true, color: '3F3F46', align: 'center'
-            });
-          });
-
-          // Si hay más de 6 fotos, crear diapositiva adicional de evidencias
-          if (photos.length > 6) {
-            const extraSlide = pptx.addSlide();
-            extraSlide.background = { color: 'FAFAFA' };
-            extraSlide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.65, fill: { color: '0A0A0A' } });
-            extraSlide.addText(`Evidencias adicionales — ${r.name || ''} (${r.date || ''})`, {
-              x: 0.4, y: 0.14, w: 9, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF'
-            });
-            photos.slice(6, 14).forEach((p, idx) => {
-              const col = idx % 4;
-              const row = Math.floor(idx / 4);
-              const x = 0.4 + col * 2.35;
-              const y = 0.9 + row * 2.25;
-              extraSlide.addImage({
-                data: p.src, x, y, w: 2.15, h: 1.85,
-                sizing: { type: 'contain', w: 2.15, h: 1.85 }
-              });
-              extraSlide.addText(p.label.split('·')[0].trim(), {
-                x, y: y + 1.88, w: 2.15, h: 0.24, fontSize: 8.5, color: '3F3F46', align: 'center'
-              });
-            });
+          for (let i = 0; i < firstBatch.length; i++) {
+            const p = firstBatch[i];
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            const x = 3.55 + col * 2.11;
+            const y = 1.1 + row * 2.07;
+            slide.addShape(pptx.ShapeType.rect, { x, y, w: 1.95, h: 1.85, fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 } });
+            try {
+              const b64 = await urlToBase64(p.src);
+              slide.addImage({ data: b64, x: x + 0.05, y: y + 0.05, w: 1.85, h: 1.5, sizing: { type: 'contain', w: 1.85, h: 1.5 } });
+            } catch (_) {}
+            slide.addText(p.label.split('·')[0].trim(), { x: x + 0.05, y: y + 1.57, w: 1.85, h: 0.24, fontSize: 8.5, bold: true, color: '3F3F46', align: 'center' });
           }
-
-          // Footer
-          slide.addText('RIPORTA · Reporte automatizado', {
-            x: 0.35, y: 5.38, w: 9.3, h: 0.2, fontSize: 7.5, color: 'A1A1AA', align: 'right'
-          });
         }
 
         const fileName = singleReportId
@@ -1198,7 +1246,7 @@
         showToast('PowerPoint descargado ✓');
       } catch (err) {
         console.error(err);
-        showToast('Error al generar PPTX: ' + err.message);
+        showToast('Error al generar PPTX');
       }
     };
 
@@ -1236,19 +1284,14 @@
       } else {
         document.getElementById('admin-app').classList.add('hidden');
         document.getElementById('demo-app').classList.remove('hidden');
+        renderDraftGiveAwayUI();
 
-        // Escucha en tiempo real del reporte de hoy
         const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
         const unsubToday = onSnapshot(reportRef, (snap) => {
           if (snap.exists()) {
-            const remote = snap.data();
-            // No sobreescribir el campo si el usuario está escribiendo en ese instante
-            if (document.activeElement?.id === 'input-comentarios-pdv') {
-              remote.comentariosPDV = currentReport.comentariosPDV;
-            }
-            if (document.activeElement?.id === 'input-competencia-notas') {
-              remote.competenciaNotas = currentReport.competenciaNotas;
-            }
+            const remote = normalizeReport(snap.data());
+            if (document.activeElement?.id === 'input-comentarios-pdv') remote.comentariosPDV = currentReport.comentariosPDV;
+            if (document.activeElement?.id === 'input-competencia-notas') remote.competenciaNotas = currentReport.competenciaNotas;
             currentReport = remote;
           } else {
             currentReport = createEmptyReport();
@@ -1256,13 +1299,12 @@
           renderDemoUI();
         });
 
-        // Escucha en tiempo real del historial completo de esta demostradora
         const qHistory = query(
           collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
           where('uid', '==', user.uid)
         );
         const unsubHistory = onSnapshot(qHistory, (snap) => {
-          myHistoryReports = snap.docs.map((d) => d.data()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          myHistoryReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
           renderDemoHistory();
         });
 
