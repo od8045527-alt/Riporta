@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Librería para generar PowerPoint (.pptx) -->
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -53,29 +55,50 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .safe-pb { padding-bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+    .safe-pb { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
   </style>
 </head>
 <body class="min-h-screen antialiased">
 
   <!-- TOAST -->
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-full text-xs font-medium shadow-lg transition-all duration-300 bg-neutral-900 text-white flex items-center gap-2">
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] hidden px-4 py-2.5 rounded-full text-xs font-medium shadow-lg transition-all duration-300 bg-neutral-900 text-white flex items-center gap-2 whitespace-nowrap">
     <span id="toast-text"></span>
   </div>
 
   <!-- LOADER GLOBAL -->
-  <div id="global-loader" class="fixed inset-0 z-[90] bg-white flex flex-col items-center justify-center">
+  <div id="global-loader" class="fixed inset-0 z-[110] bg-white flex flex-col items-center justify-center">
     <div class="riporta-wordmark text-4xl mb-4">RIPORTA</div>
     <div class="w-5 h-5 border-2 border-neutral-200 border-t-neutral-900 rounded-full animate-spin"></div>
   </div>
 
-  <!-- MODAL FOTO FULLSCREEN -->
-  <div id="photo-modal" class="fixed inset-0 z-[95] bg-black/95 hidden flex-col items-center justify-center p-4" onclick="closePhotoModal()">
-    <button class="absolute top-5 right-5 text-white/80 hover:text-white p-2 rounded-full bg-white/10">
-      <i data-lucide="x" class="w-6 h-6"></i>
-    </button>
-    <p id="photo-modal-caption" class="text-white/90 text-sm font-medium mb-3 tracking-wide"></p>
-    <img id="photo-modal-img" src="" alt="Evidencia" class="max-h-[80vh] max-w-full rounded-xl object-contain" onclick="event.stopPropagation()" />
+  <!-- GALERÍA LIGHTBOX FULLSCREEN -->
+  <div id="photo-modal" class="fixed inset-0 z-[105] bg-black/95 hidden flex-col items-center justify-between p-4" onclick="closePhotoModal()">
+    <div class="w-full flex items-center justify-between text-white/90 z-10" onclick="event.stopPropagation()">
+      <div>
+        <p id="photo-modal-caption" class="text-sm font-semibold tracking-wide"></p>
+        <p id="photo-modal-counter" class="text-[11px] text-white/60"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="photo-modal-download" download="riporta-evidencia.jpg" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Descargar foto">
+          <i data-lucide="download" class="w-5 h-5"></i>
+        </a>
+        <button onclick="closePhotoModal()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Cerrar">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 w-full flex items-center justify-center my-4" onclick="event.stopPropagation()">
+      <button id="lightbox-prev" onclick="navigateLightbox(-1)" class="absolute left-1 sm:left-4 p-2.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition">
+        <i data-lucide="chevron-left" class="w-6 h-6"></i>
+      </button>
+      <img id="photo-modal-img" src="" alt="Evidencia" class="max-h-[75vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" />
+      <button id="lightbox-next" onclick="navigateLightbox(1)" class="absolute right-1 sm:right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/25 text-white transition">
+        <i data-lucide="chevron-right" class="w-6 h-6"></i>
+      </button>
+    </div>
+
+    <div id="lightbox-thumbs" class="flex gap-2 overflow-x-auto max-w-full pb-2 no-scrollbar" onclick="event.stopPropagation()"></div>
   </div>
 
   <!-- ==================== PANTALLA DE AUTH ==================== -->
@@ -86,7 +109,6 @@
         <p class="text-xs uppercase tracking-[0.22em] text-neutral-500">Portal de Demostradoras</p>
       </div>
 
-      <!-- Tabs Login / Registro -->
       <div class="grid grid-cols-2 p-1 bg-neutral-100 rounded-xl mb-6">
         <button id="tab-login" onclick="switchAuthTab('login')" class="py-2 text-xs font-semibold rounded-lg bg-white text-neutral-900 shadow-sm transition-all">
           Iniciar Sesión
@@ -133,10 +155,12 @@
 
   <!-- ==================== APP DEMOSTRADORA ==================== -->
   <div id="demo-app" class="hidden min-h-screen safe-pb">
-    <!-- Header fijo -->
     <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-neutral-200 px-4 py-3 flex items-center justify-between">
       <div>
-        <div class="riporta-wordmark text-xl leading-none">RIPORTA</div>
+        <div class="flex items-center gap-2">
+          <div class="riporta-wordmark text-xl leading-none">RIPORTA</div>
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500" title="Sincronizado en tiempo real"></span>
+        </div>
         <p id="demo-header-sub" class="text-[11px] text-neutral-500 mt-0.5 truncate max-w-[200px]"></p>
       </div>
       <div class="flex items-center gap-2">
@@ -151,7 +175,12 @@
       <!-- TAB: INICIO / RESUMEN -->
       <section id="demo-tab-home" class="space-y-4">
         <div class="bg-neutral-900 text-white rounded-2xl p-5">
-          <p class="text-[11px] uppercase tracking-widest text-neutral-400">Resumen del día</p>
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] uppercase tracking-widest text-neutral-400">Resumen del día</p>
+            <span id="save-status-label" class="text-[10px] text-emerald-400 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Guardado
+            </span>
+          </div>
           <h2 id="demo-welcome" class="text-lg font-semibold mt-1">Hola</h2>
           <div class="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-white/10">
             <div>
@@ -176,7 +205,7 @@
 
         <button onclick="saveCurrentReport(true)" class="w-full py-3.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold active:scale-[0.99] transition flex items-center justify-center gap-2">
           <i data-lucide="cloud-upload" class="w-4 h-4"></i>
-          Guardar / Sincronizar reporte
+          Sincronizar reporte ahora
         </button>
       </section>
 
@@ -259,7 +288,7 @@
               <span class="text-xs font-medium">Subir foto de competencia</span>
             </div>
           </label>
-          <textarea id="input-competencia-notas" rows="2" placeholder="Notas sobre precios, promociones o exhibiciones de la competencia..." class="w-full px-3 py-2 text-xs bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" oninput="currentReport.competenciaNotas = this.value"></textarea>
+          <textarea id="input-competencia-notas" rows="3" placeholder="Notas sobre precios, promociones o exhibiciones de la competencia..." class="w-full px-3 py-2 text-xs bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" oninput="onTextFieldChange('competenciaNotas', this.value)"></textarea>
         </div>
       </section>
 
@@ -280,7 +309,6 @@
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
           <h3 class="text-sm font-semibold">Nuevo Canje de Give Away</h3>
           <div class="grid grid-cols-3 gap-2">
-            <!-- Foto de canje -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'canje')" />
               <div id="draft-preview-canje" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -288,7 +316,6 @@
                 <span class="text-[10px] leading-tight">Foto Canje</span>
               </div>
             </label>
-            <!-- Foto de ticket -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'ticket')" />
               <div id="draft-preview-ticket" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -296,7 +323,6 @@
                 <span class="text-[10px] leading-tight">Foto Ticket</span>
               </div>
             </label>
-            <!-- Foto de cliente -->
             <label class="cursor-pointer">
               <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDraftGiveAwayPhoto(event, 'cliente')" />
               <div id="draft-preview-cliente" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
@@ -319,54 +345,79 @@
       <!-- TAB: COMENTARIOS PDV -->
       <section id="demo-tab-pdv" class="hidden space-y-4">
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
-          <h3 class="text-sm font-semibold">Comentarios PDV</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Comentarios PDV</h3>
+            <span id="pdv-save-badge" class="text-[10px] text-neutral-400">Auto-guardado activo</span>
+          </div>
           <p class="text-xs text-neutral-500">Registra incidencias, faltantes, solicitudes de gerente o retroalimentación de clientes.</p>
-          <textarea id="input-comentarios-pdv" rows="6" placeholder="Escribe tus comentarios del punto de venta..." class="w-full px-3.5 py-3 text-sm bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" oninput="currentReport.comentariosPDV = this.value"></textarea>
-          <button onclick="saveCurrentReport(true)" class="w-full py-3 rounded-xl bg-neutral-900 text-white text-xs font-semibold active:scale-[0.99] transition">
-            Guardar Comentarios
+          <textarea id="input-comentarios-pdv" rows="7" placeholder="Escribe tus comentarios del punto de venta..." class="w-full px-3.5 py-3 text-sm bg-neutral-50 border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" oninput="onTextFieldChange('comentariosPDV', this.value)"></textarea>
+          <button onclick="saveCurrentReport(true)" class="w-full py-3 rounded-xl bg-neutral-900 text-white text-xs font-semibold active:scale-[0.99] transition flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i> Guardar Comentarios
           </button>
         </div>
+      </section>
+
+      <!-- TAB: HISTORIAL DEMOSTRADORA -->
+      <section id="demo-tab-history" class="hidden space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-sm font-semibold">Mi Historial de Reportes</h3>
+          <span id="demo-history-count" class="text-xs text-neutral-500">0 días</span>
+        </div>
+        <div id="demo-history-list" class="space-y-3"></div>
       </section>
     </main>
 
     <!-- Bottom Nav -->
-    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-neutral-200 px-2 py-2 flex items-center justify-around">
-      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-2 py-1">
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-neutral-200 px-1 py-2 flex items-center justify-around">
+      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-1.5 py-1">
         <i data-lucide="home" class="w-5 h-5"></i>
-        <span class="text-[10px] font-medium">Inicio</span>
+        <span class="text-[9px] font-medium">Inicio</span>
       </button>
-      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-2 py-1">
+      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="clock" class="w-5 h-5"></i>
-        <span class="text-[10px] font-medium">Asistencia</span>
+        <span class="text-[9px] font-medium">Asistencia</span>
       </button>
-      <button onclick="switchDemoTab('anaquel')" data-demo-nav="anaquel" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-2 py-1">
+      <button onclick="switchDemoTab('anaquel')" data-demo-nav="anaquel" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="layout-grid" class="w-5 h-5"></i>
-        <span class="text-[10px] font-medium">Anaquel</span>
+        <span class="text-[9px] font-medium">Anaquel</span>
       </button>
-      <button onclick="switchDemoTab('giveaways')" data-demo-nav="giveaways" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-2 py-1">
+      <button onclick="switchDemoTab('giveaways')" data-demo-nav="giveaways" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="gift" class="w-5 h-5"></i>
-        <span class="text-[10px] font-medium">Give Aways</span>
+        <span class="text-[9px] font-medium">Give Aways</span>
       </button>
-      <button onclick="switchDemoTab('pdv')" data-demo-nav="pdv" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-2 py-1">
+      <button onclick="switchDemoTab('pdv')" data-demo-nav="pdv" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="message-square" class="w-5 h-5"></i>
-        <span class="text-[10px] font-medium">PDV</span>
+        <span class="text-[9px] font-medium">PDV</span>
+      </button>
+      <button onclick="switchDemoTab('history')" data-demo-nav="history" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
+        <i data-lucide="history" class="w-5 h-5"></i>
+        <span class="text-[9px] font-medium">Historial</span>
       </button>
     </nav>
   </div>
 
   <!-- ==================== APP ADMIN ==================== -->
-  <div id="admin-app" class="hidden min-h-screen pb-10">
-    <header class="sticky top-0 z-30 bg-white border-b border-neutral-200 px-4 py-3 flex items-center justify-between">
+  <div id="admin-app" class="hidden min-h-screen pb-12">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-neutral-200 px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <div class="riporta-wordmark text-xl leading-none">RIPORTA</div>
         <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-900 text-white">Admin</span>
+        <span class="hidden sm:inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> En vivo
+        </span>
       </div>
-      <button onclick="handleLogout()" title="Cerrar sesión" class="p-2 rounded-full hover:bg-neutral-100 text-neutral-600">
-        <i data-lucide="log-out" class="w-4 h-4"></i>
-      </button>
+      <div class="flex items-center gap-2">
+        <button onclick="exportPowerPoint()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold hover:bg-neutral-800 active:scale-[0.98] transition">
+          <i data-lucide="presentation" class="w-3.5 h-3.5"></i>
+          <span>Exportar PPTX</span>
+        </button>
+        <button onclick="handleLogout()" title="Cerrar sesión" class="p-2 rounded-full hover:bg-neutral-100 text-neutral-600">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
     </header>
 
-    <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+    <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
       <!-- Métricas -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white border border-neutral-200 rounded-2xl p-4">
@@ -398,13 +449,14 @@
         <div class="flex flex-col sm:flex-row gap-2">
           <input type="text" id="admin-search" oninput="renderAdminReports()" placeholder="Buscar por nombre o tienda..." class="flex-1 px-3.5 py-2.5 text-xs bg-white border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" />
           <input type="date" id="admin-date-filter" onchange="renderAdminReports()" class="px-3.5 py-2.5 text-xs bg-white border border-neutral-200 rounded-xl focus:outline-none focus:border-neutral-900" />
+          <button onclick="document.getElementById('admin-search').value=''; document.getElementById('admin-date-filter').value=''; renderAdminReports();" class="px-3.5 py-2.5 text-xs bg-white border border-neutral-200 rounded-xl text-neutral-600 hover:bg-neutral-50">Limpiar</button>
         </div>
-        <div id="admin-reports-list" class="space-y-3"></div>
+        <div id="admin-reports-list" class="space-y-4"></div>
       </section>
 
       <!-- Lista de usuarios -->
       <section id="admin-section-users" class="hidden space-y-3">
-        <div id="admin-users-list" class="grid sm:grid-cols-2 gap-3"></div>
+        <div id="admin-users-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </section>
     </main>
   </div>
@@ -425,12 +477,11 @@
       getDoc,
       setDoc,
       collection,
-      getDocs,
       query,
-      orderBy
+      where,
+      onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Configuración real de Firebase (proyecto riporta)
     const firebaseConfig = {
       apiKey: "AIzaSyCjjB23tEx9s5j23JgbYBTv6tFbPKPBo1g",
       authDomain: "riporta.firebaseapp.com",
@@ -451,16 +502,20 @@
     let currentProfile = null;
     let todayStr = getTodayString();
     let currentReport = createEmptyReport();
+    let myHistoryReports = [];
     let draftGiveAway = { canje: null, ticket: null, cliente: null };
     let allAdminReports = [];
     let allAdminUsers = [];
+    let autoSaveTimer = null;
+    let unsubscribers = [];
+
+    // Lightbox gallery state
+    let lightboxImages = [];
+    let lightboxIndex = 0;
 
     function getTodayString() {
       const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
     function getCurrentTimeString() {
@@ -488,8 +543,12 @@
       };
     }
 
-    // Comprime imágenes a JPEG para guardarlas ligeras en Firestore (< 1MB total)
-    function compressImage(file, maxWidth = 800, quality = 0.65) {
+    function clearListeners() {
+      unsubscribers.forEach((fn) => fn && fn());
+      unsubscribers = [];
+    }
+
+    function compressImage(file, maxWidth = 720, quality = 0.6) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -522,7 +581,22 @@
       setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
-    // Exponer funciones al DOM
+    function setSaveIndicator(saving) {
+      const lbl = document.getElementById('save-status-label');
+      const dot = document.getElementById('sync-dot');
+      const pdv = document.getElementById('pdv-save-badge');
+      if (saving) {
+        if (lbl) lbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Guardando...`;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        if (pdv) pdv.textContent = 'Guardando cambios...';
+      } else {
+        if (lbl) lbl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Guardado`;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (pdv) pdv.textContent = 'Guardado ✓';
+      }
+    }
+
+    // ==================== AUTH ====================
     window.switchAuthTab = (mode) => {
       authMode = mode;
       const loginBtn = document.getElementById('tab-login');
@@ -582,22 +656,86 @@
       }
     };
 
-    window.handleLogout = () => signOut(auth);
+    window.handleLogout = () => {
+      clearListeners();
+      signOut(auth);
+    };
 
-    window.openPhotoModal = (src, caption = '') => {
-      document.getElementById('photo-modal-img').src = src;
-      document.getElementById('photo-modal-caption').textContent = caption;
+    // ==================== LIGHTBOX GALERÍA ====================
+    function extractReportPhotos(r) {
+      const items = [];
+      const mapping = [
+        { key: 'entrada', label: 'Entrada' },
+        { key: 'salida', label: 'Salida' },
+        { key: 'anaquelInicial', label: 'Anaquel Inicial' },
+        { key: 'anaquelFinal', label: 'Anaquel Final' },
+        { key: 'competencia', label: 'Competencia' },
+      ];
+      mapping.forEach((m) => {
+        if (r[m.key]) {
+          items.push({ src: r[m.key], label: `${m.label} · ${r.name || ''} (${r.date || ''})` });
+        }
+      });
+      (r.giveAwaysCanjes || []).forEach((c, idx) => {
+        ['canje', 'ticket', 'cliente'].forEach((k) => {
+          if (c[k]) {
+            items.push({ src: c[k], label: `Canje #${idx + 1} (${k}) · ${r.name || ''} (${r.date || ''})` });
+          }
+        });
+      });
+      return items;
+    }
+
+    window.openReportGallery = (source, reportId, startIndex = 0) => {
+      const list = source === 'admin' ? allAdminReports : myHistoryReports;
+      const report = list.find((r) => `${r.uid}_${r.date}` === reportId);
+      if (!report) return;
+      lightboxImages = extractReportPhotos(report);
+      if (!lightboxImages.length) return;
+      lightboxIndex = startIndex;
+      renderLightbox();
       document.getElementById('photo-modal').classList.remove('hidden');
       document.getElementById('photo-modal').classList.add('flex');
     };
+
+    window.openPhotoModal = (src, caption = '') => {
+      lightboxImages = [{ src, label: caption }];
+      lightboxIndex = 0;
+      renderLightbox();
+      document.getElementById('photo-modal').classList.remove('hidden');
+      document.getElementById('photo-modal').classList.add('flex');
+    };
+
+    window.navigateLightbox = (delta) => {
+      if (lightboxImages.length <= 1) return;
+      lightboxIndex = (lightboxIndex + delta + lightboxImages.length) % lightboxImages.length;
+      renderLightbox();
+    };
+
+    function renderLightbox() {
+      const current = lightboxImages[lightboxIndex];
+      document.getElementById('photo-modal-img').src = current.src;
+      document.getElementById('photo-modal-caption').textContent = current.label;
+      document.getElementById('photo-modal-counter').textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+      document.getElementById('photo-modal-download').href = current.src;
+      document.getElementById('lightbox-prev').classList.toggle('hidden', lightboxImages.length <= 1);
+      document.getElementById('lightbox-next').classList.toggle('hidden', lightboxImages.length <= 1);
+
+      document.getElementById('lightbox-thumbs').innerHTML = lightboxImages.length > 1
+        ? lightboxImages.map((img, i) => `
+            <img src="${img.src}" onclick="lightboxIndex=${i}; renderLightbox();" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 transition ${i === lightboxIndex ? 'border-white scale-105' : 'border-transparent opacity-50'}" />
+          `).join('')
+        : '';
+    }
 
     window.closePhotoModal = () => {
       document.getElementById('photo-modal').classList.add('hidden');
       document.getElementById('photo-modal').classList.remove('flex');
     };
 
+    // ==================== DEMOSTRADORA ====================
     window.switchDemoTab = (tab) => {
-      ['home', 'asistencia', 'anaquel', 'giveaways', 'pdv'].forEach((t) => {
+      ['home', 'asistencia', 'anaquel', 'giveaways', 'pdv', 'history'].forEach((t) => {
         document.getElementById(`demo-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.demo-nav-btn').forEach((btn) => {
@@ -605,6 +743,15 @@
         btn.classList.toggle('text-neutral-900', active);
         btn.classList.toggle('text-neutral-400', !active);
       });
+    };
+
+    window.onTextFieldChange = (field, value) => {
+      currentReport[field] = value;
+      setSaveIndicator(true);
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        saveCurrentReport(false);
+      }, 750);
     };
 
     window.handlePhotoUpload = async (event, field) => {
@@ -617,7 +764,7 @@
         if (field === 'salida') currentReport.salidaTime = getCurrentTimeString();
         renderDemoUI();
         await saveCurrentReport(false);
-        showToast('Foto guardada');
+        showToast('Foto guardada en tiempo real');
       } catch (e) {
         showToast('Error al procesar la imagen');
       }
@@ -633,10 +780,9 @@
       const file = event.target.files?.[0];
       if (!file) return;
       try {
-        const dataUrl = await compressImage(file, 600, 0.6);
+        const dataUrl = await compressImage(file, 580, 0.58);
         draftGiveAway[key] = dataUrl;
-        const container = document.getElementById(`draft-preview-${key}`);
-        container.innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover" />`;
+        document.getElementById(`draft-preview-${key}`).innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover" />`;
       } catch (e) {
         showToast('Error al cargar foto');
       }
@@ -672,6 +818,7 @@
 
     window.saveCurrentReport = async (notify = true) => {
       if (!currentUser) return;
+      setSaveIndicator(true);
       try {
         currentReport.uid = currentUser.uid;
         currentReport.name = currentProfile?.name || 'Demostradora';
@@ -679,9 +826,11 @@
         currentReport.date = todayStr;
         currentReport.updatedAt = new Date().toISOString();
         const reportId = `${currentUser.uid}_${todayStr}`;
-        await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId), currentReport);
-        if (notify) showToast('Reporte sincronizado en la nube');
+        await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId), currentReport, { merge: true });
+        setSaveIndicator(false);
+        if (notify) showToast('Reporte guardado y sincronizado');
       } catch (e) {
+        setSaveIndicator(false);
         showToast('Error al guardar: ' + e.message);
       }
     };
@@ -716,11 +865,16 @@
 
       ['entrada', 'salida', 'anaquelInicial', 'anaquelFinal', 'competencia'].forEach(renderPhotoPreview);
 
-      document.getElementById('input-competencia-notas').value = currentReport.competenciaNotas || '';
-      document.getElementById('input-comentarios-pdv').value = currentReport.comentariosPDV || '';
+      const compInput = document.getElementById('input-competencia-notas');
+      if (document.activeElement !== compInput) {
+        compInput.value = currentReport.competenciaNotas || '';
+      }
+      const pdvInput = document.getElementById('input-comentarios-pdv');
+      if (document.activeElement !== pdvInput) {
+        pdvInput.value = currentReport.comentariosPDV || '';
+      }
       document.getElementById('giveaways-count').textContent = currentReport.giveAwaysRestantes ?? 0;
 
-      // Checklist
       const checks = [
         { label: 'Foto de Entrada', done: !!currentReport.entrada },
         { label: 'Anaquel Inicial', done: !!currentReport.anaquelInicial },
@@ -739,7 +893,6 @@
         </div>
       `).join('');
 
-      // Lista de canjes
       const canjes = currentReport.giveAwaysCanjes || [];
       document.getElementById('giveaways-list').innerHTML = canjes.length
         ? canjes.map((c) => `
@@ -761,7 +914,39 @@
       lucide.createIcons();
     }
 
-    // ==================== ADMIN ====================
+    function renderDemoHistory() {
+      document.getElementById('demo-history-count').textContent = `${myHistoryReports.length} reportes`;
+      const container = document.getElementById('demo-history-list');
+      if (!myHistoryReports.length) {
+        container.innerHTML = `<p class="text-xs text-neutral-400 text-center py-8 bg-white border border-neutral-200 rounded-2xl">Aún no tienes reportes guardados.</p>`;
+        return;
+      }
+      container.innerHTML = myHistoryReports.map((r) => {
+        const rid = `${r.uid}_${r.date}`;
+        const photos = extractReportPhotos(r);
+        return `
+          <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-semibold">${r.date}</p>
+                <p class="text-[11px] text-neutral-500">In: ${r.entradaTime || '—'} · Out: ${r.salidaTime || '—'} · Canjes: ${r.giveAwaysCanjes?.length || 0}</p>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">${photos.length} fotos</span>
+            </div>
+            ${r.comentariosPDV ? `<p class="text-xs bg-neutral-50 p-2 rounded-xl text-neutral-700">${r.comentariosPDV}</p>` : ''}
+            ${photos.length ? `
+              <div class="flex gap-2 overflow-x-auto no-scrollbar pt-1">
+                ${photos.map((p, idx) => `
+                  <img src="${p.src}" onclick="openReportGallery('demo', '${rid}', ${idx})" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-200" />
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== ADMIN (TIEMPO REAL) ====================
     window.switchAdminTab = (tab) => {
       const isReports = tab === 'reports';
       document.getElementById('admin-section-reports').classList.toggle('hidden', !isReports);
@@ -774,31 +959,36 @@
         : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600';
     };
 
-    async function loadAdminData() {
-      const usersSnap = await getDocs(collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'));
-      allAdminUsers = usersSnap.docs.map((d) => d.data());
+    function subscribeAdminRealtime() {
+      const unsubUsers = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'), (snap) => {
+        allAdminUsers = snap.docs.map((d) => d.data());
+        document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
+        renderAdminUsers();
+      });
 
-      const reportsSnap = await getDocs(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'));
-      allAdminReports = reportsSnap.docs.map((d) => d.data()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const unsubReports = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), (snap) => {
+        allAdminReports = snap.docs.map((d) => d.data()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
+        document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
+        document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
+        renderAdminReports();
+      });
 
-      document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
-      document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
-      document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
-      document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
-
-      renderAdminReports();
-      renderAdminUsers();
+      unsubscribers.push(unsubUsers, unsubReports);
     }
 
-    window.renderAdminReports = () => {
+    function getFilteredAdminReports() {
       const q = (document.getElementById('admin-search').value || '').toLowerCase();
       const dateFilter = document.getElementById('admin-date-filter').value;
-      const filtered = allAdminReports.filter((r) => {
+      return allAdminReports.filter((r) => {
         const matchText = !q || (r.name || '').toLowerCase().includes(q) || (r.store || '').toLowerCase().includes(q);
         const matchDate = !dateFilter || r.date === dateFilter;
         return matchText && matchDate;
       });
+    }
 
+    window.renderAdminReports = () => {
+      const filtered = getFilteredAdminReports();
       const list = document.getElementById('admin-reports-list');
       if (!filtered.length) {
         list.innerHTML = `<p class="text-xs text-neutral-400 text-center py-8 bg-white border border-neutral-200 rounded-2xl">No hay reportes que coincidan con los filtros.</p>`;
@@ -806,56 +996,46 @@
       }
 
       list.innerHTML = filtered.map((r) => {
-        const photos = [
-          { key: 'entrada', label: 'Entrada' },
-          { key: 'salida', label: 'Salida' },
-          { key: 'anaquelInicial', label: 'Anaquel Inicial' },
-          { key: 'anaquelFinal', label: 'Anaquel Final' },
-          { key: 'competencia', label: 'Competencia' }
-        ].filter((p) => r[p.key]);
-
+        const rid = `${r.uid}_${r.date}`;
+        const photos = extractReportPhotos(r);
         return `
-          <div class="bg-white border border-neutral-200 rounded-2xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h4 class="text-sm font-semibold">${r.name || 'Demostradora'}</h4>
+                <h4 class="text-base font-semibold">${r.name || 'Demostradora'}</h4>
                 <p class="text-xs text-neutral-500">${r.store || 'PDV'} · ${r.date}</p>
               </div>
-              <div class="flex gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-2 text-[11px]">
                 <span class="px-2.5 py-1 rounded-full bg-neutral-100">In: ${r.entradaTime || '—'}</span>
                 <span class="px-2.5 py-1 rounded-full bg-neutral-100">Out: ${r.salidaTime || '—'}</span>
                 <span class="px-2.5 py-1 rounded-full bg-neutral-900 text-white">GA Rest: ${r.giveAwaysRestantes ?? 0}</span>
+                <button onclick="exportPowerPoint('${rid}')" class="px-2.5 py-1 rounded-full border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 font-medium">
+                  <i data-lucide="presentation" class="w-3 h-3"></i> PPTX
+                </button>
               </div>
             </div>
 
             ${photos.length ? `
-              <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                ${photos.map((p) => `
-                  <div class="space-y-1">
-                    <img src="${r[p.key]}" onclick="openPhotoModal('${r[p.key]}', '${p.label} - ${r.name}')" class="aspect-square w-full rounded-xl object-cover cursor-pointer border border-neutral-100" />
-                    <p class="text-[10px] text-neutral-500 text-center">${p.label}</p>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                ${photos.map((p, idx) => `
+                  <div class="group relative aspect-[4/3] rounded-xl overflow-hidden border border-neutral-200 cursor-pointer bg-neutral-50" onclick="openReportGallery('admin', '${rid}', ${idx})">
+                    <img src="${p.src}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-1.5">
+                      <p class="text-[10px] text-white font-medium truncate">${p.label.split('·')[0].trim()}</p>
+                    </div>
                   </div>
                 `).join('')}
               </div>
-            ` : ''}
+            ` : '<p class="text-xs text-neutral-400 italic">Sin fotos adjuntas aún.</p>'}
 
-            ${r.competenciaNotas ? `<p class="text-xs bg-neutral-50 p-2.5 rounded-xl text-neutral-700"><strong>Competencia:</strong> ${r.competenciaNotas}</p>` : ''}
-            ${r.comentariosPDV ? `<p class="text-xs bg-neutral-50 p-2.5 rounded-xl text-neutral-700"><strong>Comentarios PDV:</strong> ${r.comentariosPDV}</p>` : ''}
-
-            ${r.giveAwaysCanjes?.length ? `
-              <div class="pt-2 border-t border-neutral-100">
-                <p class="text-[11px] font-semibold text-neutral-500 mb-2">Canjes (${r.giveAwaysCanjes.length})</p>
-                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                  ${r.giveAwaysCanjes.map((c) => ['canje', 'ticket', 'cliente'].map((k) => c[k]
-                    ? `<img src="${c[k]}" onclick="openPhotoModal('${c[k]}', 'Canje (${k}) - ${r.name}')" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-200" />`
-                    : ''
-                  ).join('')).join('')}
-                </div>
-              </div>
-            ` : ''}
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              ${r.competenciaNotas ? `<div class="text-xs bg-neutral-50 border border-neutral-100 p-3 rounded-xl text-neutral-700"><strong class="block text-neutral-900 mb-0.5">Notas Competencia</strong>${r.competenciaNotas}</div>` : ''}
+              ${r.comentariosPDV ? `<div class="text-xs bg-neutral-50 border border-neutral-100 p-3 rounded-xl text-neutral-700"><strong class="block text-neutral-900 mb-0.5">Comentarios PDV</strong>${r.comentariosPDV}</div>` : ''}
+            </div>
           </div>
         `;
       }).join('');
+      lucide.createIcons();
     };
 
     function renderAdminUsers() {
@@ -873,8 +1053,158 @@
       `).join('');
     }
 
+    // ==================== GENERADOR DE POWERPOINT (.pptx) ====================
+    window.exportPowerPoint = async (singleReportId = null) => {
+      const targetReports = singleReportId
+        ? allAdminReports.filter((r) => `${r.uid}_${r.date}` === singleReportId)
+        : getFilteredAdminReports();
+
+      if (!targetReports.length) {
+        showToast('No hay reportes para exportar');
+        return;
+      }
+
+      showToast('Generando presentación PowerPoint...');
+      try {
+        const pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_16x9';
+        pptx.author = 'RIPORTA';
+        pptx.title = 'Reporte de Demostradoras RIPORTA';
+
+        // Portada Editorial
+        const cover = pptx.addSlide();
+        cover.background = { color: '0A0A0A' };
+        cover.addText('RIPORTA', {
+          x: 0.7, y: 1.7, w: 8.6, h: 1.1,
+          fontSize: 54, bold: true, color: 'FFFFFF', fontFace: 'Georgia', charSpacing: 8
+        });
+        cover.addText('REPORTE EJECUTIVO DE DEMOSTRADORAS', {
+          x: 0.75, y: 2.85, w: 8.5, h: 0.4,
+          fontSize: 14, color: 'A1A1AA', fontFace: 'Arial', charSpacing: 3
+        });
+        cover.addShape(pptx.ShapeType.line, {
+          x: 0.75, y: 3.4, w: 2.2, h: 0, line: { color: 'FFFFFF', width: 2 }
+        });
+        const totalCanjes = targetReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
+        cover.addText(
+          `Fecha de generación: ${todayStr}\nReportes incluidos: ${targetReports.length}  |  Total de canjes: ${totalCanjes}`,
+          { x: 0.75, y: 3.7, w: 8.5, h: 0.8, fontSize: 12, color: 'D4D4D8', fontFace: 'Arial' }
+        );
+
+        // Diapositiva por cada reporte
+        for (const r of targetReports) {
+          const slide = pptx.addSlide();
+          slide.background = { color: 'FAFAFA' };
+
+          // Barra superior negra
+          slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.85, fill: { color: '0A0A0A' } });
+          slide.addText(`${r.name || 'Demostradora'}  —  ${r.store || 'PDV'}`, {
+            x: 0.4, y: 0.15, w: 6.8, h: 0.5, fontSize: 18, bold: true, color: 'FFFFFF', fontFace: 'Arial'
+          });
+          slide.addText(r.date || '', {
+            x: 7.5, y: 0.2, w: 2.1, h: 0.4, fontSize: 13, color: 'D4D4D8', align: 'right', fontFace: 'Arial'
+          });
+
+          // Panel izquierdo: datos y comentarios
+          slide.addShape(pptx.ShapeType.roundRect, {
+            x: 0.35, y: 1.05, w: 2.95, h: 4.25,
+            fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }, rectRadius: 0.1
+          });
+          slide.addText('RESUMEN DE JORNADA', {
+            x: 0.52, y: 1.2, w: 2.6, h: 0.3, fontSize: 9, bold: true, color: '71717A'
+          });
+          slide.addText(
+            `Entrada: ${r.entradaTime || '—'}\nSalida: ${r.salidaTime || '—'}\nGive Aways rest.: ${r.giveAwaysRestantes ?? 0}\nCanjes realizados: ${r.giveAwaysCanjes?.length || 0}`,
+            { x: 0.52, y: 1.5, w: 2.6, h: 1.15, fontSize: 11, color: '18181B', lineSpacingMultiple: 1.35 }
+          );
+
+          slide.addText('COMPETENCIA', {
+            x: 0.52, y: 2.75, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A'
+          });
+          slide.addText(r.competenciaNotas || 'Sin notas registradas.', {
+            x: 0.52, y: 3.0, w: 2.6, h: 0.9, fontSize: 9.5, color: '3F3F46', valign: 'top'
+          });
+
+          slide.addText('COMENTARIOS PDV', {
+            x: 0.52, y: 4.0, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A'
+          });
+          slide.addText(r.comentariosPDV || 'Sin comentarios registrados.', {
+            x: 0.52, y: 4.25, w: 2.6, h: 0.95, fontSize: 9.5, color: '3F3F46', valign: 'top'
+          });
+
+          // Panel derecho: Cuadrícula de fotos (hasta 6 en la diapositiva principal)
+          const photos = extractReportPhotos(r);
+          const firstBatch = photos.slice(0, 6);
+          const cols = 3;
+          const startX = 3.55;
+          const startY = 1.1;
+          const boxW = 1.95;
+          const boxH = 1.85;
+          const gapX = 0.16;
+          const gapY = 0.22;
+
+          firstBatch.forEach((p, idx) => {
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            const x = startX + col * (boxW + gapX);
+            const y = startY + row * (boxH + gapY);
+
+            slide.addShape(pptx.ShapeType.rect, {
+              x, y, w: boxW, h: boxH, fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }
+            });
+            slide.addImage({
+              data: p.src, x: x + 0.05, y: y + 0.05, w: boxW - 0.1, h: boxH - 0.35,
+              sizing: { type: 'contain', w: boxW - 0.1, h: boxH - 0.35 }
+            });
+            slide.addText(p.label.split('·')[0].trim(), {
+              x: x + 0.05, y: y + boxH - 0.28, w: boxW - 0.1, h: 0.24,
+              fontSize: 8.5, bold: true, color: '3F3F46', align: 'center'
+            });
+          });
+
+          // Si hay más de 6 fotos, crear diapositiva adicional de evidencias
+          if (photos.length > 6) {
+            const extraSlide = pptx.addSlide();
+            extraSlide.background = { color: 'FAFAFA' };
+            extraSlide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.65, fill: { color: '0A0A0A' } });
+            extraSlide.addText(`Evidencias adicionales — ${r.name || ''} (${r.date || ''})`, {
+              x: 0.4, y: 0.14, w: 9, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF'
+            });
+            photos.slice(6, 14).forEach((p, idx) => {
+              const col = idx % 4;
+              const row = Math.floor(idx / 4);
+              const x = 0.4 + col * 2.35;
+              const y = 0.9 + row * 2.25;
+              extraSlide.addImage({
+                data: p.src, x, y, w: 2.15, h: 1.85,
+                sizing: { type: 'contain', w: 2.15, h: 1.85 }
+              });
+              extraSlide.addText(p.label.split('·')[0].trim(), {
+                x, y: y + 1.88, w: 2.15, h: 0.24, fontSize: 8.5, color: '3F3F46', align: 'center'
+              });
+            });
+          }
+
+          // Footer
+          slide.addText('RIPORTA · Reporte automatizado', {
+            x: 0.35, y: 5.38, w: 9.3, h: 0.2, fontSize: 7.5, color: 'A1A1AA', align: 'right'
+          });
+        }
+
+        const fileName = singleReportId
+          ? `RIPORTA_${targetReports[0].name || 'Reporte'}_${targetReports[0].date}.pptx`
+          : `RIPORTA_Reportes_${todayStr}.pptx`;
+        await pptx.writeFile({ fileName });
+        showToast('PowerPoint descargado ✓');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al generar PPTX: ' + err.message);
+      }
+    };
+
     // ==================== AUTH LISTENER ====================
     onAuthStateChanged(auth, async (user) => {
+      clearListeners();
       document.getElementById('global-loader').classList.add('hidden');
       if (!user) {
         currentUser = null;
@@ -902,14 +1232,41 @@
       if (currentProfile.role === 'admin') {
         document.getElementById('demo-app').classList.add('hidden');
         document.getElementById('admin-app').classList.remove('hidden');
-        await loadAdminData();
+        subscribeAdminRealtime();
       } else {
         document.getElementById('admin-app').classList.add('hidden');
         document.getElementById('demo-app').classList.remove('hidden');
+
+        // Escucha en tiempo real del reporte de hoy
         const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
-        const reportSnap = await getDoc(reportRef);
-        currentReport = reportSnap.exists() ? reportSnap.data() : createEmptyReport();
-        renderDemoUI();
+        const unsubToday = onSnapshot(reportRef, (snap) => {
+          if (snap.exists()) {
+            const remote = snap.data();
+            // No sobreescribir el campo si el usuario está escribiendo en ese instante
+            if (document.activeElement?.id === 'input-comentarios-pdv') {
+              remote.comentariosPDV = currentReport.comentariosPDV;
+            }
+            if (document.activeElement?.id === 'input-competencia-notas') {
+              remote.competenciaNotas = currentReport.competenciaNotas;
+            }
+            currentReport = remote;
+          } else {
+            currentReport = createEmptyReport();
+          }
+          renderDemoUI();
+        });
+
+        // Escucha en tiempo real del historial completo de esta demostradora
+        const qHistory = query(
+          collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
+          where('uid', '==', user.uid)
+        );
+        const unsubHistory = onSnapshot(qHistory, (snap) => {
+          myHistoryReports = snap.docs.map((d) => d.data()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          renderDemoHistory();
+        });
+
+        unsubscribers.push(unsubToday, unsubHistory);
       }
       lucide.createIcons();
     });
