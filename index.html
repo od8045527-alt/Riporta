@@ -487,6 +487,7 @@
       collection,
       query,
       where,
+      getDocs,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import {
@@ -530,7 +531,7 @@
 
     let lightboxImages = [];
     let lightboxIndex = 0;
-    let lightboxContext = null; // { reportId, field, index } para admin
+    let lightboxContext = null;
 
     function safeIcons() {
       try {
@@ -903,7 +904,6 @@
       }
     };
 
-    // Bloqueado si giveAwaysLocked está activo (ej. al colocar 10 desde el inicio)
     window.adjustGiveAways = async (delta) => {
       if (currentReport.giveAwaysLocked) {
         showToast('Inventario bloqueado: solo se descuenta con canjes');
@@ -1150,7 +1150,7 @@
       const unsubUsers = onSnapshot(
         collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'),
         (snap) => {
-          allAdminUsers = snap.docs.map((d) => d.data());
+          allAdminUsers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
           renderAdminUsers();
         },
@@ -1181,6 +1181,37 @@
         return matchText && matchDate;
       });
     }
+
+    window.adminDeleteUser = async (uid, userLabel) => {
+      if (!uid) return;
+      if (uid === currentUser?.uid) {
+        showToast('No puedes eliminar tu propio perfil de admin');
+        return;
+      }
+      const deleteDataToo = confirm(
+        `¿Eliminar el perfil de ${userLabel}?\n\nAceptar: borrar perfil + sus reportes y fotos en la nube.\nCancelar: abortar.`
+      );
+      if (!deleteDataToo) return;
+
+      try {
+        const qReports = query(
+          collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
+          where('uid', '==', uid)
+        );
+        const snap = await getDocs(qReports);
+        for (const docSnap of snap.docs) {
+          const photos = extractReportPhotos(docSnap.data());
+          for (const p of photos) await safeDeleteStoragePath(p.path);
+          await deleteDoc(docSnap.ref);
+        }
+
+        await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', uid));
+        showToast('Usuario y sus reportes eliminados');
+      } catch (e) {
+        console.error(e);
+        showToast('Error al eliminar usuario: ' + e.message);
+      }
+    };
 
     window.adminSetGiveAways = async (reportId) => {
       const input = document.getElementById(`admin-ga-${reportId}`);
@@ -1276,7 +1307,6 @@
               </div>
             </div>
 
-            <!-- Control Admin de Give Aways -->
             <div class="flex flex-wrap items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 text-xs">
               <span class="font-medium text-neutral-700">Stock GA:</span>
               <input id="admin-ga-${rid}" type="number" min="0" value="${r.giveAwaysRestantes ?? DEFAULT_GA_STOCK}" class="w-20 px-2.5 py-1 bg-white border border-neutral-300 rounded-lg" />
@@ -1328,18 +1358,35 @@
     };
 
     function renderAdminUsers() {
-      document.getElementById('admin-users-list').innerHTML = allAdminUsers.map((u) => `
-        <div class="bg-white border border-neutral-200 rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <p class="text-sm font-semibold">${u.name || 'Usuario'}</p>
-            <p class="text-xs text-neutral-500">${u.email}</p>
-            <p class="text-[11px] text-neutral-400 mt-0.5">${u.store || 'Sin tienda'}</p>
+      const container = document.getElementById('admin-users-list');
+      container.innerHTML = allAdminUsers.map((u) => {
+        const uid = u.uid || u.id;
+        const isSelf = uid === currentUser?.uid;
+        const safeLabel = (u.name || u.email || 'Usuario').replace(/'/g, '');
+        return `
+          <div class="bg-white border border-neutral-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold truncate">${u.name || 'Usuario'}</p>
+                <p class="text-xs text-neutral-500 truncate">${u.email || ''}</p>
+                <p class="text-[11px] text-neutral-400 mt-0.5 truncate">${u.store || 'Sin tienda'}</p>
+              </div>
+              <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full ${u.role === 'admin' ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-600'}">
+                ${u.role}
+              </span>
+            </div>
+            <div class="flex justify-end pt-2 border-t border-neutral-100">
+              ${isSelf
+                ? `<span class="text-[11px] text-neutral-400">Sesión actual</span>`
+                : `<button onclick="adminDeleteUser('${uid}', '${safeLabel}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-medium">
+                    <i data-lucide="user-x" class="w-3.5 h-3.5"></i> Eliminar usuario
+                  </button>`
+              }
+            </div>
           </div>
-          <span class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full ${u.role === 'admin' ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-600'}">
-            ${u.role}
-          </span>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+      safeIcons();
     }
 
     async function urlToBase64(url) {
