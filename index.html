@@ -60,8 +60,8 @@
 <body class="min-h-screen antialiased">
 
   <!-- TOAST -->
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] hidden px-4 py-2.5 rounded-full text-xs font-medium shadow-lg transition-all duration-300 bg-neutral-900 text-white flex items-center gap-2 whitespace-nowrap">
-    <span id="toast-text"></span>
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] hidden px-4 py-2.5 rounded-full text-xs font-medium shadow-lg transition-all duration-300 bg-neutral-900 text-white flex items-center gap-2 max-w-[92vw] truncate">
+    <span id="toast-text" class="truncate"></span>
   </div>
 
   <!-- LOADER GLOBAL -->
@@ -222,7 +222,7 @@
             <span id="badge-entrada" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'entrada')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'entrada')" />
             <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
               <i data-lucide="camera" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Subir foto(s) de entrada a la nube</span>
@@ -240,7 +240,7 @@
             <span id="badge-salida" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'salida')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'salida')" />
             <div class="py-5 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
               <i data-lucide="camera" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Subir foto(s) de salida a la nube</span>
@@ -258,7 +258,7 @@
             <span id="badge-anaquelInicial" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelInicial')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelInicial')" />
             <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
               <i data-lucide="layout-grid" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Agregar foto(s) de anaquel inicial</span>
@@ -273,7 +273,7 @@
             <span id="badge-anaquelFinal" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelFinal')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'anaquelFinal')" />
             <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
               <i data-lucide="check-square" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Agregar foto(s) de anaquel final</span>
@@ -288,7 +288,7 @@
             <span id="badge-competencia" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-500">0 fotos</span>
           </div>
           <label class="block cursor-pointer">
-            <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'competencia')" />
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleMultiPhotoUpload(event, 'competencia')" />
             <div class="py-4 px-4 rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 hover:border-neutral-400 flex flex-col items-center justify-center text-neutral-500 transition">
               <i data-lucide="eye" class="w-6 h-6 mb-1"></i>
               <span class="text-xs font-medium">Agregar foto(s) de competencia</span>
@@ -320,21 +320,21 @@
           </div>
           <div class="grid grid-cols-3 gap-2">
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'canje')" />
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'canje')" />
               <div id="draft-box-canje" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="gift" class="w-5 h-5 mb-1"></i>
                 <span class="text-[10px] leading-tight">+ Canje</span>
               </div>
             </label>
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'ticket')" />
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'ticket')" />
               <div id="draft-box-ticket" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="receipt" class="w-5 h-5 mb-1"></i>
                 <span class="text-[10px] leading-tight">+ Ticket</span>
               </div>
             </label>
             <label class="cursor-pointer">
-              <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'cliente')" />
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleDraftGiveAwayPhotos(event, 'cliente')" />
               <div id="draft-box-cliente" class="aspect-square rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 flex flex-col items-center justify-center text-neutral-400 overflow-hidden text-center p-1">
                 <i data-lucide="user-check" class="w-5 h-5 mb-1"></i>
                 <span class="text-[10px] leading-tight">+ Cliente</span>
@@ -380,11 +380,11 @@
 
     <!-- Bottom Nav -->
     <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-neutral-200 px-1 py-2 flex items-center justify-around">
-      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-1.5 py-1">
+      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="home" class="w-5 h-5"></i>
         <span class="text-[9px] font-medium">Inicio</span>
       </button>
-      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
+      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-1.5 py-1">
         <i data-lucide="clock" class="w-5 h-5"></i>
         <span class="text-[9px] font-medium">Asistencia</span>
       </button>
@@ -609,42 +609,46 @@
       unsubscribers = [];
     }
 
-    function compressToBlob(file, maxWidth = 1024, quality = 0.72) {
-      return new Promise((resolve, reject) => {
+    async function compressToBlob(file, maxWidth = 1024, quality = 0.72) {
+      const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            let { width, height } = img;
-            if (width > maxWidth) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            }
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            canvas.toBlob(
-              (blob) => (blob ? resolve(blob) : reject(new Error('No se pudo comprimir'))),
-              'image/jpeg',
-              quality
-            );
-          };
-          img.onerror = reject;
-          img.src = e.target.result;
-        };
-        reader.onerror = reject;
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
         reader.readAsDataURL(file);
       });
+
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Formato de imagen no soportado por canvas'));
+          el.src = dataUrl;
+        });
+
+        const canvas = document.createElement('canvas');
+        let { width, height } = img;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob) return { blob, contentType: 'image/jpeg' };
+      } catch (_) {}
+
+      return { blob: file, contentType: file.type || 'image/jpeg' };
     }
 
     async function uploadPhotoToStorage(file, folder) {
-      const blob = await compressToBlob(file);
-      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { blob, contentType } = await compressToBlob(file);
+      const ext = contentType === 'image/png' ? 'png' : 'jpg';
+      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const path = `artifacts/${APP_ID}/reports/${currentUser.uid}/${todayStr}/${folder}/${fileName}`;
       const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+      await uploadBytes(storageRef, blob, { contentType });
       const url = await getDownloadURL(storageRef);
       return { url, path, time: getCurrentTimeString() };
     }
@@ -660,7 +664,8 @@
       const el = document.getElementById('toast');
       document.getElementById('toast-text').textContent = msg;
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 2800);
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
     }
 
     function setSaveIndicator(saving, text = 'Guardando...') {
@@ -870,22 +875,25 @@
       if (!files.length || !currentUser) return;
 
       setSaveIndicator(true, `Subiendo ${files.length}...`);
+      let uploadedCount = 0;
       try {
         currentReport[field] = currentReport[field] || [];
         for (const file of files) {
           const uploaded = await uploadPhotoToStorage(file, field);
           currentReport[field].push(uploaded);
+          uploadedCount++;
         }
         if (field === 'entrada' && !currentReport.entradaTime) currentReport.entradaTime = getCurrentTimeString();
         if (field === 'salida' && !currentReport.salidaTime) currentReport.salidaTime = getCurrentTimeString();
 
         renderDemoUI();
         await saveCurrentReport(false);
-        showToast(`${files.length} foto(s) subida(s) a la nube`);
+        showToast(`${uploadedCount} foto(s) subida(s) a la nube`);
       } catch (e) {
-        console.error(e);
+        console.error('Storage upload error:', e);
         setSaveIndicator(false);
-        showToast('Error al subir foto a Storage');
+        const code = e?.code || e?.message || 'Error desconocido';
+        showToast(`Error Storage (${code})`);
       }
     };
 
@@ -933,8 +941,9 @@
         renderDraftGiveAwayUI();
         showToast(`${files.length} foto(s) lista(s) en ${key}`);
       } catch (e) {
+        console.error('Draft Storage error:', e);
         setSaveIndicator(false);
-        showToast('Error al subir foto de canje');
+        showToast(`Error Storage (${e?.code || e?.message || 'error'})`);
       }
     };
 
@@ -1486,13 +1495,18 @@
 
         currentUser = user;
         const profileRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', user.uid);
-        const profileSnap = await getDoc(profileRef);
+        let profileSnap = null;
+        try {
+          profileSnap = await getDoc(profileRef);
+        } catch (profileErr) {
+          console.warn('No se pudo leer perfil Firestore:', profileErr);
+        }
 
-        if (profileSnap.exists()) {
+        if (profileSnap?.exists()) {
           currentProfile = profileSnap.data();
         } else {
           currentProfile = { uid: user.uid, email: user.email, name: 'Demostradora', store: '', role: 'demostradora' };
-          await setDoc(profileRef, currentProfile);
+          try { await setDoc(profileRef, currentProfile, { merge: true }); } catch (_) {}
         }
 
         document.getElementById('auth-screen').classList.add('hidden');
