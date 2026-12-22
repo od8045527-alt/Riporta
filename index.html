@@ -380,11 +380,11 @@
 
     <!-- Bottom Nav -->
     <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-neutral-200 px-1 py-2 flex items-center justify-around">
-      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
+      <button onclick="switchDemoTab('home')" data-demo-nav="home" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-1.5 py-1">
         <i data-lucide="home" class="w-5 h-5"></i>
         <span class="text-[9px] font-medium">Inicio</span>
       </button>
-      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-900 px-1.5 py-1">
+      <button onclick="switchDemoTab('asistencia')" data-demo-nav="asistencia" class="demo-nav-btn flex flex-col items-center gap-0.5 text-neutral-400 px-1.5 py-1">
         <i data-lucide="clock" class="w-5 h-5"></i>
         <span class="text-[9px] font-medium">Asistencia</span>
       </button>
@@ -538,9 +538,7 @@
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
           window.lucide.createIcons();
         }
-      } catch (e) {
-        console.warn('Lucide warning:', e);
-      }
+      } catch (_) {}
     }
 
     function getTodayString() {
@@ -595,12 +593,8 @@
         ticket: Array.isArray(c.ticket) ? c.ticket : (c.ticket ? [{ url: c.ticket, path: null }] : []),
         cliente: Array.isArray(c.cliente) ? c.cliente : (c.cliente ? [{ url: c.cliente, path: null }] : []),
       }));
-      if (typeof merged.giveAwaysRestantes !== 'number') {
-        merged.giveAwaysRestantes = DEFAULT_GA_STOCK;
-      }
-      if (typeof merged.giveAwaysLocked !== 'boolean') {
-        merged.giveAwaysLocked = merged.giveAwaysRestantes >= DEFAULT_GA_STOCK;
-      }
+      if (typeof merged.giveAwaysRestantes !== 'number') merged.giveAwaysRestantes = DEFAULT_GA_STOCK;
+      if (typeof merged.giveAwaysLocked !== 'boolean') merged.giveAwaysLocked = merged.giveAwaysRestantes >= DEFAULT_GA_STOCK;
       return merged;
     }
 
@@ -621,7 +615,7 @@
         const img = await new Promise((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error('Formato de imagen no soportado por canvas'));
+          el.onerror = () => reject(new Error('Formato no soportado'));
           el.src = dataUrl;
         });
 
@@ -655,9 +649,7 @@
 
     async function safeDeleteStoragePath(path) {
       if (!path) return;
-      try {
-        await deleteObject(ref(storage, path));
-      } catch (_) {}
+      try { await deleteObject(ref(storage, path)); } catch (_) {}
     }
 
     function showToast(msg) {
@@ -824,11 +816,7 @@
       document.getElementById('photo-modal-download').href = current.src;
       document.getElementById('lightbox-prev').classList.toggle('hidden', lightboxImages.length <= 1);
       document.getElementById('lightbox-next').classList.toggle('hidden', lightboxImages.length <= 1);
-
-      const delBtn = document.getElementById('lightbox-delete-btn');
-      const showDel = !!(lightboxContext && current.field);
-      delBtn.classList.toggle('hidden', !showDel);
-
+      document.getElementById('lightbox-delete-btn').classList.toggle('hidden', !(lightboxContext && current.field));
       document.getElementById('lightbox-thumbs').innerHTML = lightboxImages.length > 1
         ? lightboxImages.map((img, i) => `
             <img src="${img.src}" onclick="lightboxIndex=${i}; renderLightbox();" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 transition ${i === lightboxIndex ? 'border-white scale-105' : 'border-transparent opacity-50'}" />
@@ -885,15 +873,13 @@
         }
         if (field === 'entrada' && !currentReport.entradaTime) currentReport.entradaTime = getCurrentTimeString();
         if (field === 'salida' && !currentReport.salidaTime) currentReport.salidaTime = getCurrentTimeString();
-
         renderDemoUI();
         await saveCurrentReport(false);
         showToast(`${uploadedCount} foto(s) subida(s) a la nube`);
       } catch (e) {
         console.error('Storage upload error:', e);
         setSaveIndicator(false);
-        const code = e?.code || e?.message || 'Error desconocido';
-        showToast(`Error Storage (${code})`);
+        showToast(`Error Storage (${e?.code || e?.message || 'error'})`);
       }
     };
 
@@ -907,7 +893,7 @@
         renderDemoUI();
         await saveCurrentReport(false);
         showToast('Foto eliminada');
-      } catch (e) {
+      } catch (_) {
         showToast('No se pudo eliminar la foto');
       }
     };
@@ -941,7 +927,6 @@
         renderDraftGiveAwayUI();
         showToast(`${files.length} foto(s) lista(s) en ${key}`);
       } catch (e) {
-        console.error('Draft Storage error:', e);
         setSaveIndicator(false);
         showToast(`Error Storage (${e?.code || e?.message || 'error'})`);
       }
@@ -957,7 +942,6 @@
           <span class="text-[10px] font-medium ${count ? 'text-neutral-900' : ''}">+ ${label} (${count})</span>
         `;
       });
-
       const allDraft = [
         ...draftGiveAway.canje.map((p) => ({ ...p, tag: 'Canje' })),
         ...draftGiveAway.ticket.map((p) => ({ ...p, tag: 'Ticket' })),
@@ -974,14 +958,8 @@
 
     window.addGiveAwayEntry = async () => {
       const total = draftGiveAway.canje.length + draftGiveAway.ticket.length + draftGiveAway.cliente.length;
-      if (!total) {
-        showToast('Sube al menos una foto para registrar el canje');
-        return;
-      }
-      if ((currentReport.giveAwaysRestantes || 0) <= 0) {
-        showToast('Ya no quedan Give Aways restantes');
-        return;
-      }
+      if (!total) { showToast('Sube al menos una foto para registrar el canje'); return; }
+      if ((currentReport.giveAwaysRestantes || 0) <= 0) { showToast('Ya no quedan Give Aways restantes'); return; }
       currentReport.giveAwaysCanjes = currentReport.giveAwaysCanjes || [];
       currentReport.giveAwaysCanjes.unshift({
         id: Date.now(),
@@ -1193,31 +1171,18 @@
 
     window.adminDeleteUser = async (uid, userLabel) => {
       if (!uid) return;
-      if (uid === currentUser?.uid) {
-        showToast('No puedes eliminar tu propio perfil de admin');
-        return;
-      }
-      const deleteDataToo = confirm(
-        `¿Eliminar el perfil de ${userLabel}?\n\nAceptar: borrar perfil + sus reportes y fotos en la nube.\nCancelar: abortar.`
-      );
-      if (!deleteDataToo) return;
-
+      if (uid === currentUser?.uid) { showToast('No puedes eliminar tu propio perfil de admin'); return; }
+      if (!confirm(`¿Eliminar el perfil de ${userLabel} y sus reportes/fotos?`)) return;
       try {
-        const qReports = query(
-          collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
-          where('uid', '==', uid)
-        );
+        const qReports = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', uid));
         const snap = await getDocs(qReports);
         for (const docSnap of snap.docs) {
-          const photos = extractReportPhotos(docSnap.data());
-          for (const p of photos) await safeDeleteStoragePath(p.path);
+          for (const p of extractReportPhotos(docSnap.data())) await safeDeleteStoragePath(p.path);
           await deleteDoc(docSnap.ref);
         }
-
         await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', uid));
-        showToast('Usuario y sus reportes eliminados');
+        showToast('Usuario eliminado');
       } catch (e) {
-        console.error(e);
         showToast('Error al eliminar usuario: ' + e.message);
       }
     };
@@ -1226,8 +1191,7 @@
       const input = document.getElementById(`admin-ga-${reportId}`);
       if (!input) return;
       const val = Math.max(0, parseInt(input.value, 10) || 0);
-      const lockCheck = document.getElementById(`admin-ga-lock-${reportId}`);
-      const locked = lockCheck ? lockCheck.checked : true;
+      const locked = document.getElementById(`admin-ga-lock-${reportId}`)?.checked ?? true;
       await setDoc(
         doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId),
         { giveAwaysInicial: val, giveAwaysRestantes: val, giveAwaysLocked: locked, updatedAt: new Date().toISOString() },
@@ -1247,8 +1211,7 @@
         updated[field].splice(index, 1);
       } else {
         const canje = updated.giveAwaysCanjes[canjeIndex];
-        if (!canje) return;
-        const item = (canje[field] || [])[index];
+        const item = (canje?.[field] || [])[index];
         if (!item) return;
         await safeDeleteStoragePath(item.path);
         canje[field].splice(index, 1);
@@ -1277,8 +1240,7 @@
       if (!confirm('¿Borrar TODO el reporte y todas sus fotos de la nube?')) return;
       const report = allAdminReports.find((r) => `${r.uid}_${r.date}` === reportId);
       if (report) {
-        const photos = extractReportPhotos(report);
-        for (const p of photos) await safeDeleteStoragePath(p.path);
+        for (const p of extractReportPhotos(report)) await safeDeleteStoragePath(p.path);
       }
       await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId));
       showToast('Reporte eliminado');
@@ -1291,7 +1253,6 @@
         list.innerHTML = `<p class="text-xs text-neutral-400 text-center py-8 bg-white border border-neutral-200 rounded-2xl">No hay reportes que coincidan con los filtros.</p>`;
         return;
       }
-
       list.innerHTML = filtered.map((r) => {
         const rid = `${r.uid}_${r.date}`;
         const photos = extractReportPhotos(r);
@@ -1315,7 +1276,6 @@
                 </button>
               </div>
             </div>
-
             <div class="flex flex-wrap items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 text-xs">
               <span class="font-medium text-neutral-700">Stock GA:</span>
               <input id="admin-ga-${rid}" type="number" min="0" value="${r.giveAwaysRestantes ?? DEFAULT_GA_STOCK}" class="w-20 px-2.5 py-1 bg-white border border-neutral-300 rounded-lg" />
@@ -1325,7 +1285,6 @@
               </label>
               <button onclick="adminSetGiveAways('${rid}')" class="ml-auto px-3 py-1 rounded-lg bg-neutral-900 text-white font-medium hover:bg-neutral-800">Aplicar</button>
             </div>
-
             ${photos.length ? `
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
                 ${photos.map((p, idx) => `
@@ -1341,7 +1300,6 @@
                 `).join('')}
               </div>
             ` : '<p class="text-xs text-neutral-400 italic">Sin fotos adjuntas aún.</p>'}
-
             ${canjes.length ? `
               <div class="space-y-1.5">
                 <p class="text-[11px] font-semibold text-neutral-500">Canjes (${canjes.length})</p>
@@ -1355,7 +1313,6 @@
                 </div>
               </div>
             ` : ''}
-
             <div class="grid sm:grid-cols-2 gap-2.5">
               ${r.competenciaNotas ? `<div class="text-xs bg-neutral-50 border border-neutral-100 p-3 rounded-xl text-neutral-700"><strong class="block text-neutral-900 mb-0.5">Notas Competencia</strong>${r.competenciaNotas}</div>` : ''}
               ${r.comentariosPDV ? `<div class="text-xs bg-neutral-50 border border-neutral-100 p-3 rounded-xl text-neutral-700"><strong class="block text-neutral-900 mb-0.5">Comentarios PDV</strong>${r.comentariosPDV}</div>` : ''}
@@ -1415,24 +1372,15 @@
       const targetReports = singleReportId
         ? allAdminReports.filter((r) => `${r.uid}_${r.date}` === singleReportId)
         : getFilteredAdminReports();
-
-      if (!targetReports.length) {
-        showToast('No hay reportes para exportar');
-        return;
-      }
-
+      if (!targetReports.length) { showToast('No hay reportes para exportar'); return; }
       showToast('Generando presentación PowerPoint...');
       try {
         const pptx = new PptxGenJS();
         pptx.layout = 'LAYOUT_16x9';
-        pptx.author = 'RIPORTA';
-        pptx.title = 'Reporte de Demostradoras RIPORTA';
-
         const cover = pptx.addSlide();
         cover.background = { color: '0A0A0A' };
         cover.addText('RIPORTA', { x: 0.7, y: 1.7, w: 8.6, h: 1.1, fontSize: 54, bold: true, color: 'FFFFFF', fontFace: 'Georgia', charSpacing: 8 });
         cover.addText('REPORTE EJECUTIVO DE DEMOSTRADORAS', { x: 0.75, y: 2.85, w: 8.5, h: 0.4, fontSize: 14, color: 'A1A1AA', fontFace: 'Arial', charSpacing: 3 });
-        cover.addShape(pptx.ShapeType.line, { x: 0.75, y: 3.4, w: 2.2, h: 0, line: { color: 'FFFFFF', width: 2 } });
         const totalCanjes = targetReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
         cover.addText(`Fecha: ${todayStr}  |  Reportes: ${targetReports.length}  |  Canjes: ${totalCanjes}`, { x: 0.75, y: 3.7, w: 8.5, h: 0.6, fontSize: 12, color: 'D4D4D8' });
 
@@ -1442,19 +1390,11 @@
           slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 10, h: 0.85, fill: { color: '0A0A0A' } });
           slide.addText(`${r.name || 'Demostradora'}  —  ${r.store || 'PDV'}`, { x: 0.4, y: 0.15, w: 6.8, h: 0.5, fontSize: 18, bold: true, color: 'FFFFFF' });
           slide.addText(r.date || '', { x: 7.5, y: 0.2, w: 2.1, h: 0.4, fontSize: 13, color: 'D4D4D8', align: 'right' });
-
           slide.addShape(pptx.ShapeType.roundRect, { x: 0.35, y: 1.05, w: 2.95, h: 4.25, fill: { color: 'FFFFFF' }, line: { color: 'E4E4E7', width: 1 }, rectRadius: 0.1 });
-          slide.addText('RESUMEN', { x: 0.52, y: 1.2, w: 2.6, h: 0.25, fontSize: 9, bold: true, color: '71717A' });
-          slide.addText(`Entrada: ${r.entradaTime || '—'}\nSalida: ${r.salidaTime || '—'}\nGA rest.: ${r.giveAwaysRestantes ?? 0}\nCanjes: ${r.giveAwaysCanjes?.length || 0}`, { x: 0.52, y: 1.48, w: 2.6, h: 1.15, fontSize: 11, color: '18181B' });
-          slide.addText('COMPETENCIA', { x: 0.52, y: 2.75, w: 2.6, h: 0.22, fontSize: 9, bold: true, color: '71717A' });
-          slide.addText(r.competenciaNotas || 'Sin notas.', { x: 0.52, y: 3.0, w: 2.6, h: 0.9, fontSize: 9.5, color: '3F3F46', valign: 'top' });
-          slide.addText('COMENTARIOS PDV', { x: 0.52, y: 4.0, w: 2.6, h: 0.22, fontSize: 9, bold: true, color: '71717A' });
-          slide.addText(r.comentariosPDV || 'Sin comentarios.', { x: 0.52, y: 4.25, w: 2.6, h: 0.95, fontSize: 9.5, color: '3F3F46', valign: 'top' });
-
-          const photos = extractReportPhotos(r);
-          const firstBatch = photos.slice(0, 6);
-          for (let i = 0; i < firstBatch.length; i++) {
-            const p = firstBatch[i];
+          slide.addText(`Entrada: ${r.entradaTime || '—'}\nSalida: ${r.salidaTime || '—'}\nGA rest.: ${r.giveAwaysRestantes ?? 0}\nCanjes: ${r.giveAwaysCanjes?.length || 0}`, { x: 0.52, y: 1.35, w: 2.6, h: 1.3, fontSize: 11, color: '18181B' });
+          const photos = extractReportPhotos(r).slice(0, 6);
+          for (let i = 0; i < photos.length; i++) {
+            const p = photos[i];
             const col = i % 3;
             const row = Math.floor(i / 3);
             const x = 3.55 + col * 2.11;
@@ -1464,17 +1404,11 @@
               const b64 = await urlToBase64(p.src);
               slide.addImage({ data: b64, x: x + 0.05, y: y + 0.05, w: 1.85, h: 1.5, sizing: { type: 'contain', w: 1.85, h: 1.5 } });
             } catch (_) {}
-            slide.addText(p.label.split('·')[0].trim(), { x: x + 0.05, y: y + 1.57, w: 1.85, h: 0.24, fontSize: 8.5, bold: true, color: '3F3F46', align: 'center' });
           }
         }
-
-        const fileName = singleReportId
-          ? `RIPORTA_${targetReports[0].name || 'Reporte'}_${targetReports[0].date}.pptx`
-          : `RIPORTA_Reportes_${todayStr}.pptx`;
-        await pptx.writeFile({ fileName });
+        await pptx.writeFile({ fileName: `RIPORTA_Reportes_${todayStr}.pptx` });
         showToast('PowerPoint descargado ✓');
-      } catch (err) {
-        console.error(err);
+      } catch (_) {
         showToast('Error al generar PPTX');
       }
     };
@@ -1496,11 +1430,7 @@
         currentUser = user;
         const profileRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', user.uid);
         let profileSnap = null;
-        try {
-          profileSnap = await getDoc(profileRef);
-        } catch (profileErr) {
-          console.warn('No se pudo leer perfil Firestore:', profileErr);
-        }
+        try { profileSnap = await getDoc(profileRef); } catch (_) {}
 
         if (profileSnap?.exists()) {
           currentProfile = profileSnap.data();
@@ -1519,6 +1449,7 @@
           document.getElementById('admin-app').classList.add('hidden');
           document.getElementById('demo-app').classList.remove('hidden');
           renderDraftGiveAwayUI();
+          renderDemoUI();
 
           const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
           const unsubToday = onSnapshot(
@@ -1534,7 +1465,15 @@
               }
               renderDemoUI();
             },
-            (err) => showToast('Error en tiempo real: ' + err.message)
+            async (err) => {
+              console.warn('onSnapshot report error:', err);
+              try {
+                const snap = await getDoc(reportRef);
+                if (snap.exists()) currentReport = normalizeReport(snap.data());
+                renderDemoUI();
+              } catch (_) {}
+              showToast('Error en tiempo real: ' + err.message);
+            }
           );
 
           const qHistory = query(
@@ -1556,7 +1495,6 @@
         }
         safeIcons();
       } catch (err) {
-        console.error('Auth/Init error:', err);
         document.getElementById('auth-screen').classList.remove('hidden');
         showToast('Error al iniciar: ' + err.message);
       } finally {
