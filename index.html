@@ -81,6 +81,9 @@
         <a id="photo-modal-download" target="_blank" rel="noopener" download="riporta-evidencia.jpg" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Abrir / Descargar foto">
           <i data-lucide="download" class="w-5 h-5"></i>
         </a>
+        <button id="lightbox-delete-btn" onclick="deleteFromLightbox()" class="hidden p-2 rounded-full bg-red-600/80 hover:bg-red-600 text-white" title="Borrar foto">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </button>
         <button onclick="closePhotoModal()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white" title="Cerrar">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -192,7 +195,7 @@
             </div>
             <div>
               <p class="text-[10px] text-neutral-400">Give Aways</p>
-              <p id="stat-giveaways" class="text-sm font-semibold mt-0.5">0</p>
+              <p id="stat-giveaways" class="text-sm font-semibold mt-0.5">10</p>
             </div>
           </div>
         </div>
@@ -301,12 +304,12 @@
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 flex items-center justify-between">
           <div>
             <p class="text-xs font-medium text-neutral-500">Give Aways Restantes</p>
-            <p class="text-[11px] text-neutral-400">Stock actual disponible en PDV</p>
+            <p id="giveaways-lock-hint" class="text-[11px] text-amber-700 font-medium">Bloqueado por control de inventario · Se descuenta al canjear</p>
           </div>
           <div class="flex items-center gap-3">
-            <button onclick="adjustGiveAways(-1)" class="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-lg font-medium active:scale-95">−</button>
-            <span id="giveaways-count" class="text-2xl font-bold w-10 text-center">0</span>
-            <button onclick="adjustGiveAways(1)" class="w-9 h-9 rounded-full bg-neutral-900 text-white flex items-center justify-center text-lg font-medium active:scale-95">+</button>
+            <button id="btn-ga-minus" onclick="adjustGiveAways(-1)" class="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-lg font-medium disabled:opacity-35 disabled:cursor-not-allowed">−</button>
+            <span id="giveaways-count" class="text-2xl font-bold w-10 text-center">10</span>
+            <button id="btn-ga-plus" onclick="adjustGiveAways(1)" class="w-9 h-9 rounded-full bg-neutral-900 text-white flex items-center justify-center text-lg font-medium disabled:opacity-35 disabled:cursor-not-allowed">+</button>
           </div>
         </div>
 
@@ -339,7 +342,7 @@
             </label>
           </div>
           <div id="draft-thumbs-row" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
-          <button onclick="addGiveAwayEntry()" class="w-full py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold active:scale-[0.99] transition">
+          <button id="btn-register-canje" onclick="addGiveAwayEntry()" class="w-full py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold active:scale-[0.99] transition disabled:opacity-40">
             Registrar Canje (descuenta 1 restante)
           </button>
         </div>
@@ -480,6 +483,7 @@
       doc,
       getDoc,
       setDoc,
+      deleteDoc,
       collection,
       query,
       where,
@@ -504,6 +508,7 @@
     };
 
     const APP_ID = "riporta-app";
+    const DEFAULT_GA_STOCK = 10;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -525,6 +530,7 @@
 
     let lightboxImages = [];
     let lightboxIndex = 0;
+    let lightboxContext = null; // { reportId, field, index } para admin
 
     function safeIcons() {
       try {
@@ -559,7 +565,9 @@
         anaquelFinal: [],
         competencia: [],
         competenciaNotas: '',
-        giveAwaysRestantes: 0,
+        giveAwaysInicial: DEFAULT_GA_STOCK,
+        giveAwaysRestantes: DEFAULT_GA_STOCK,
+        giveAwaysLocked: true,
         giveAwaysCanjes: [],
         comentariosPDV: '',
         updatedAt: new Date().toISOString()
@@ -586,6 +594,12 @@
         ticket: Array.isArray(c.ticket) ? c.ticket : (c.ticket ? [{ url: c.ticket, path: null }] : []),
         cliente: Array.isArray(c.cliente) ? c.cliente : (c.cliente ? [{ url: c.cliente, path: null }] : []),
       }));
+      if (typeof merged.giveAwaysRestantes !== 'number') {
+        merged.giveAwaysRestantes = DEFAULT_GA_STOCK;
+      }
+      if (typeof merged.giveAwaysLocked !== 'boolean') {
+        merged.giveAwaysLocked = merged.giveAwaysRestantes >= DEFAULT_GA_STOCK;
+      }
       return merged;
     }
 
@@ -632,6 +646,13 @@
       await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
       const url = await getDownloadURL(storageRef);
       return { url, path, time: getCurrentTimeString() };
+    }
+
+    async function safeDeleteStoragePath(path) {
+      if (!path) return;
+      try {
+        await deleteObject(ref(storage, path));
+      } catch (_) {}
     }
 
     function showToast(msg) {
@@ -734,13 +755,27 @@
       ];
       mapping.forEach((m) => {
         (norm[m.key] || []).forEach((p, idx) => {
-          items.push({ src: p.url, label: `${m.label} #${idx + 1} · ${norm.name || ''} (${norm.date || ''})` });
+          items.push({
+            src: p.url,
+            path: p.path || null,
+            field: m.key,
+            index: idx,
+            canjeIndex: null,
+            label: `${m.label} #${idx + 1} · ${norm.name || ''} (${norm.date || ''})`
+          });
         });
       });
       (norm.giveAwaysCanjes || []).forEach((c, idx) => {
         ['canje', 'ticket', 'cliente'].forEach((k) => {
           (c[k] || []).forEach((p, pIdx) => {
-            items.push({ src: p.url, label: `Canje #${idx + 1} ${k} #${pIdx + 1} · ${norm.name || ''} (${norm.date || ''})` });
+            items.push({
+              src: p.url,
+              path: p.path || null,
+              field: k,
+              index: pIdx,
+              canjeIndex: idx,
+              label: `Canje #${idx + 1} ${k} #${pIdx + 1} · ${norm.name || ''} (${norm.date || ''})`
+            });
           });
         });
       });
@@ -754,6 +789,7 @@
       lightboxImages = extractReportPhotos(report);
       if (!lightboxImages.length) return;
       lightboxIndex = startIndex;
+      lightboxContext = source === 'admin' ? { reportId } : null;
       renderLightbox();
       document.getElementById('photo-modal').classList.remove('hidden');
       document.getElementById('photo-modal').classList.add('flex');
@@ -762,6 +798,7 @@
     window.openPhotoModal = (src, caption = '') => {
       lightboxImages = [{ src, label: caption }];
       lightboxIndex = 0;
+      lightboxContext = null;
       renderLightbox();
       document.getElementById('photo-modal').classList.remove('hidden');
       document.getElementById('photo-modal').classList.add('flex');
@@ -782,12 +819,25 @@
       document.getElementById('lightbox-prev').classList.toggle('hidden', lightboxImages.length <= 1);
       document.getElementById('lightbox-next').classList.toggle('hidden', lightboxImages.length <= 1);
 
+      const delBtn = document.getElementById('lightbox-delete-btn');
+      const showDel = !!(lightboxContext && current.field);
+      delBtn.classList.toggle('hidden', !showDel);
+
       document.getElementById('lightbox-thumbs').innerHTML = lightboxImages.length > 1
         ? lightboxImages.map((img, i) => `
             <img src="${img.src}" onclick="lightboxIndex=${i}; renderLightbox();" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 transition ${i === lightboxIndex ? 'border-white scale-105' : 'border-transparent opacity-50'}" />
           `).join('')
         : '';
+      safeIcons();
     }
+
+    window.deleteFromLightbox = async () => {
+      const current = lightboxImages[lightboxIndex];
+      if (!lightboxContext || !current || !current.field) return;
+      if (!confirm('¿Borrar esta foto permanentemente?')) return;
+      await adminDeletePhoto(lightboxContext.reportId, current.canjeIndex, current.field, current.index);
+      closePhotoModal();
+    };
 
     window.closePhotoModal = () => {
       document.getElementById('photo-modal').classList.add('hidden');
@@ -843,9 +893,7 @@
       const item = list[index];
       if (!item) return;
       try {
-        if (item.path) {
-          await deleteObject(ref(storage, item.path)).catch(() => {});
-        }
+        await safeDeleteStoragePath(item.path);
         list.splice(index, 1);
         renderDemoUI();
         await saveCurrentReport(false);
@@ -855,8 +903,17 @@
       }
     };
 
+    // Bloqueado si giveAwaysLocked está activo (ej. al colocar 10 desde el inicio)
     window.adjustGiveAways = async (delta) => {
+      if (currentReport.giveAwaysLocked) {
+        showToast('Inventario bloqueado: solo se descuenta con canjes');
+        return;
+      }
       currentReport.giveAwaysRestantes = Math.max(0, (currentReport.giveAwaysRestantes || 0) + delta);
+      if (currentReport.giveAwaysRestantes >= DEFAULT_GA_STOCK) {
+        currentReport.giveAwaysInicial = currentReport.giveAwaysRestantes;
+        currentReport.giveAwaysLocked = true;
+      }
       renderDemoUI();
       await saveCurrentReport(false);
     };
@@ -912,6 +969,10 @@
         showToast('Sube al menos una foto para registrar el canje');
         return;
       }
+      if ((currentReport.giveAwaysRestantes || 0) <= 0) {
+        showToast('Ya no quedan Give Aways restantes');
+        return;
+      }
       currentReport.giveAwaysCanjes = currentReport.giveAwaysCanjes || [];
       currentReport.giveAwaysCanjes.unshift({
         id: Date.now(),
@@ -920,9 +981,7 @@
         ticket: [...draftGiveAway.ticket],
         cliente: [...draftGiveAway.cliente]
       });
-      if (currentReport.giveAwaysRestantes > 0) {
-        currentReport.giveAwaysRestantes -= 1;
-      }
+      currentReport.giveAwaysRestantes = Math.max(0, (currentReport.giveAwaysRestantes || 0) - 1);
       draftGiveAway = { canje: [], ticket: [], cliente: [] };
       renderDraftGiveAwayUI();
       renderDemoUI();
@@ -975,7 +1034,17 @@
       document.getElementById('demo-welcome').textContent = `Hola, ${currentProfile?.name || 'Demostradora'}`;
       document.getElementById('stat-entrada').textContent = currentReport.entradaTime || '—';
       document.getElementById('stat-salida').textContent = currentReport.salidaTime || '—';
-      document.getElementById('stat-giveaways').textContent = currentReport.giveAwaysRestantes ?? 0;
+      const remaining = currentReport.giveAwaysRestantes ?? DEFAULT_GA_STOCK;
+      document.getElementById('stat-giveaways').textContent = remaining;
+      document.getElementById('giveaways-count').textContent = remaining;
+
+      const locked = !!currentReport.giveAwaysLocked;
+      document.getElementById('btn-ga-minus').disabled = locked || remaining <= 0;
+      document.getElementById('btn-ga-plus').disabled = locked;
+      document.getElementById('giveaways-lock-hint').textContent = locked
+        ? `Bloqueado (Inicial: ${currentReport.giveAwaysInicial ?? DEFAULT_GA_STOCK}) · Se descuenta al canjear`
+        : 'Ajuste manual habilitado';
+      document.getElementById('btn-register-canje').disabled = remaining <= 0;
 
       document.getElementById('time-entrada').textContent = currentReport.entradaTime ? `Primera entrada: ${currentReport.entradaTime}` : 'Sin registrar';
       document.getElementById('time-salida').textContent = currentReport.salidaTime ? `Primera salida: ${currentReport.salidaTime}` : 'Sin registrar';
@@ -986,7 +1055,6 @@
       if (document.activeElement !== compInput) compInput.value = currentReport.competenciaNotas || '';
       const pdvInput = document.getElementById('input-comentarios-pdv');
       if (document.activeElement !== pdvInput) pdvInput.value = currentReport.comentariosPDV || '';
-      document.getElementById('giveaways-count').textContent = currentReport.giveAwaysRestantes ?? 0;
 
       const checks = [
         { label: 'Fotos de Entrada', done: (currentReport.entrada?.length || 0) > 0 },
@@ -1114,6 +1182,68 @@
       });
     }
 
+    window.adminSetGiveAways = async (reportId) => {
+      const input = document.getElementById(`admin-ga-${reportId}`);
+      if (!input) return;
+      const val = Math.max(0, parseInt(input.value, 10) || 0);
+      const lockCheck = document.getElementById(`admin-ga-lock-${reportId}`);
+      const locked = lockCheck ? lockCheck.checked : true;
+      await setDoc(
+        doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId),
+        { giveAwaysInicial: val, giveAwaysRestantes: val, giveAwaysLocked: locked, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      showToast(`Give Aways actualizados a ${val}`);
+    };
+
+    window.adminDeletePhoto = async (reportId, canjeIndex, field, index) => {
+      const report = allAdminReports.find((r) => `${r.uid}_${r.date}` === reportId);
+      if (!report) return;
+      const updated = normalizeReport(report);
+      if (canjeIndex === null || canjeIndex === undefined) {
+        const item = (updated[field] || [])[index];
+        if (!item) return;
+        await safeDeleteStoragePath(item.path);
+        updated[field].splice(index, 1);
+      } else {
+        const canje = updated.giveAwaysCanjes[canjeIndex];
+        if (!canje) return;
+        const item = (canje[field] || [])[index];
+        if (!item) return;
+        await safeDeleteStoragePath(item.path);
+        canje[field].splice(index, 1);
+      }
+      await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId), updated);
+      showToast('Foto borrada por Admin');
+    };
+
+    window.adminDeleteCanje = async (reportId, canjeIndex) => {
+      if (!confirm('¿Borrar este canje y todas sus fotos?')) return;
+      const report = allAdminReports.find((r) => `${r.uid}_${r.date}` === reportId);
+      if (!report) return;
+      const updated = normalizeReport(report);
+      const canje = updated.giveAwaysCanjes[canjeIndex];
+      if (canje) {
+        for (const k of ['canje', 'ticket', 'cliente']) {
+          for (const p of (canje[k] || [])) await safeDeleteStoragePath(p.path);
+        }
+        updated.giveAwaysCanjes.splice(canjeIndex, 1);
+      }
+      await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId), updated);
+      showToast('Canje eliminado');
+    };
+
+    window.adminDeleteReport = async (reportId) => {
+      if (!confirm('¿Borrar TODO el reporte y todas sus fotos de la nube?')) return;
+      const report = allAdminReports.find((r) => `${r.uid}_${r.date}` === reportId);
+      if (report) {
+        const photos = extractReportPhotos(report);
+        for (const p of photos) await safeDeleteStoragePath(p.path);
+      }
+      await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId));
+      showToast('Reporte eliminado');
+    };
+
     window.renderAdminReports = () => {
       const filtered = getFilteredAdminReports();
       const list = document.getElementById('admin-reports-list');
@@ -1125,6 +1255,7 @@
       list.innerHTML = filtered.map((r) => {
         const rid = `${r.uid}_${r.date}`;
         const photos = extractReportPhotos(r);
+        const canjes = r.giveAwaysCanjes || [];
         return `
           <div class="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -1139,21 +1270,52 @@
                 <button onclick="exportPowerPoint('${rid}')" class="px-2.5 py-1 rounded-full border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 font-medium">
                   <i data-lucide="presentation" class="w-3 h-3"></i> PPTX
                 </button>
+                <button onclick="adminDeleteReport('${rid}')" class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 flex items-center gap-1 font-medium">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i> Borrar reporte
+                </button>
               </div>
+            </div>
+
+            <!-- Control Admin de Give Aways -->
+            <div class="flex flex-wrap items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 text-xs">
+              <span class="font-medium text-neutral-700">Stock GA:</span>
+              <input id="admin-ga-${rid}" type="number" min="0" value="${r.giveAwaysRestantes ?? DEFAULT_GA_STOCK}" class="w-20 px-2.5 py-1 bg-white border border-neutral-300 rounded-lg" />
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer">
+                <input id="admin-ga-lock-${rid}" type="checkbox" ${r.giveAwaysLocked !== false ? 'checked' : ''} class="rounded" />
+                Bloquear cambio en demo
+              </label>
+              <button onclick="adminSetGiveAways('${rid}')" class="ml-auto px-3 py-1 rounded-lg bg-neutral-900 text-white font-medium hover:bg-neutral-800">Aplicar</button>
             </div>
 
             ${photos.length ? `
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
                 ${photos.map((p, idx) => `
-                  <div class="group relative aspect-[4/3] rounded-xl overflow-hidden border border-neutral-200 cursor-pointer bg-neutral-50" onclick="openReportGallery('admin', '${rid}', ${idx})">
-                    <img src="${p.src}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-1.5">
+                  <div class="group relative aspect-[4/3] rounded-xl overflow-hidden border border-neutral-200 bg-neutral-50">
+                    <img src="${p.src}" loading="lazy" onclick="openReportGallery('admin', '${rid}', ${idx})" class="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition duration-300" />
+                    <button onclick="event.stopPropagation(); adminDeletePhoto('${rid}', ${p.canjeIndex}, '${p.field}', ${p.index})" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow" title="Borrar foto">
+                      <i data-lucide="trash-2" class="w-3 h-3"></i>
+                    </button>
+                    <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-1.5 pointer-events-none">
                       <p class="text-[10px] text-white font-medium truncate">${p.label.split('·')[0].trim()}</p>
                     </div>
                   </div>
                 `).join('')}
               </div>
             ` : '<p class="text-xs text-neutral-400 italic">Sin fotos adjuntas aún.</p>'}
+
+            ${canjes.length ? `
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold text-neutral-500">Canjes (${canjes.length})</p>
+                <div class="flex flex-wrap gap-2">
+                  ${canjes.map((c, cIdx) => `
+                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs">
+                      <span>Canje #${cIdx + 1} · ${c.time || ''}</span>
+                      <button onclick="adminDeleteCanje('${rid}', ${cIdx})" class="text-red-600 hover:underline font-medium">Borrar</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
 
             <div class="grid sm:grid-cols-2 gap-2.5">
               ${r.competenciaNotas ? `<div class="text-xs bg-neutral-50 border border-neutral-100 p-3 rounded-xl text-neutral-700"><strong class="block text-neutral-900 mb-0.5">Notas Competencia</strong>${r.competenciaNotas}</div>` : ''}
