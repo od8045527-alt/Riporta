@@ -303,8 +303,8 @@
       <section id="demo-tab-giveaways" class="hidden space-y-4">
         <div class="bg-white border border-neutral-200 rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <p class="text-xs font-medium text-neutral-500">Give Aways Restantes</p>
-            <p id="giveaways-lock-hint" class="text-[11px] text-amber-700 font-medium">Bloqueado por control de inventario · Se descuenta al canjear</p>
+            <p class="text-xs font-medium text-neutral-500">Give Aways Restantes (Saldo Fijo)</p>
+            <p id="giveaways-lock-hint" class="text-[11px] text-amber-700 font-medium">No se reinicia al día · Se descuenta al canjear</p>
           </div>
           <div class="flex items-center gap-3">
             <button id="btn-ga-minus" onclick="adjustGiveAways(-1)" class="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-lg font-medium disabled:opacity-35 disabled:cursor-not-allowed">−</button>
@@ -522,6 +522,7 @@
     let currentProfile = null;
     let todayStr = getTodayString();
     let currentReport = createEmptyReport();
+    let persistentInventory = { initial: DEFAULT_GA_STOCK, remaining: DEFAULT_GA_STOCK, locked: true };
     let myHistoryReports = [];
     let draftGiveAway = { canje: [], ticket: [], cliente: [] };
     let allAdminReports = [];
@@ -564,9 +565,9 @@
         anaquelFinal: [],
         competencia: [],
         competenciaNotas: '',
-        giveAwaysInicial: DEFAULT_GA_STOCK,
-        giveAwaysRestantes: DEFAULT_GA_STOCK,
-        giveAwaysLocked: true,
+        giveAwaysInicial: persistentInventory.initial ?? DEFAULT_GA_STOCK,
+        giveAwaysRestantes: persistentInventory.remaining ?? DEFAULT_GA_STOCK,
+        giveAwaysLocked: persistentInventory.locked ?? true,
         giveAwaysCanjes: [],
         comentariosPDV: '',
         updatedAt: new Date().toISOString()
@@ -593,9 +594,69 @@
         ticket: Array.isArray(c.ticket) ? c.ticket : (c.ticket ? [{ url: c.ticket, path: null }] : []),
         cliente: Array.isArray(c.cliente) ? c.cliente : (c.cliente ? [{ url: c.cliente, path: null }] : []),
       }));
-      if (typeof merged.giveAwaysRestantes !== 'number') merged.giveAwaysRestantes = DEFAULT_GA_STOCK;
-      if (typeof merged.giveAwaysLocked !== 'boolean') merged.giveAwaysLocked = merged.giveAwaysRestantes >= DEFAULT_GA_STOCK;
+      if (typeof merged.giveAwaysRestantes !== 'number') merged.giveAwaysRestantes = persistentInventory.remaining ?? DEFAULT_GA_STOCK;
+      if (typeof merged.giveAwaysLocked !== 'boolean') merged.giveAwaysLocked = true;
       return merged;
+    }
+
+    async function ensurePersistentInventory(uid, latestReport = null) {
+      const invRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', uid);
+      try {
+        const snap = await getDoc(invRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          persistentInventory = {
+            initial: typeof data.initial === 'number' ? data.initial : DEFAULT_GA_STOCK,
+            remaining: typeof data.remaining === 'number' ? data.remaining : DEFAULT_GA_STOCK,
+            locked: typeof data.locked === 'boolean' ? data.locked : true
+          };
+          return persistentInventory;
+        }
+
+        // Si ya existían reportes previos, tomar el saldo más reciente para no resetear a 10
+        let seedRemaining = DEFAULT_GA_STOCK;
+        let seedInitial = DEFAULT_GA_STOCK;
+        if (latestReport && typeof latestReport.giveAwaysRestantes === 'number') {
+          seedRemaining = latestReport.giveAwaysRestantes;
+          seedInitial = latestReport.giveAwaysInicial ?? DEFAULT_GA_STOCK;
+        } else {
+          const qPrev = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', uid));
+          const prevSnap = await getDocs(qPrev);
+          if (!prevSnap.empty) {
+            const sorted = prevSnap.docs
+              .map((d) => d.data())
+              .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            const last = sorted[0];
+            if (typeof last.giveAwaysRestantes === 'number') seedRemaining = last.giveAwaysRestantes;
+            if (typeof last.giveAwaysInicial === 'number') seedInitial = last.giveAwaysInicial;
+          }
+        }
+
+        persistentInventory = { initial: seedInitial, remaining: seedRemaining, locked: true };
+        await setDoc(invRef, {
+          uid,
+          ...persistentInventory,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (_) {}
+      return persistentInventory;
+    }
+
+    async function savePersistentInventory(uid, remaining, initial = null, locked = true) {
+      const cleanRemaining = Math.max(0, Number(remaining) || 0);
+      const cleanInitial = Math.max(cleanRemaining, Number(initial ?? persistentInventory.initial ?? DEFAULT_GA_STOCK) || DEFAULT_GA_STOCK);
+      persistentInventory = { initial: cleanInitial, remaining: cleanRemaining, locked };
+      currentReport.giveAwaysInicial = cleanInitial;
+      currentReport.giveAwaysRestantes = cleanRemaining;
+      currentReport.giveAwaysLocked = locked;
+
+      try {
+        await setDoc(
+          doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', uid),
+          { uid, initial: cleanInitial, remaining: cleanRemaining, locked, updatedAt: new Date().toISOString() },
+          { merge: true }
+        );
+      } catch (_) {}
     }
 
     function clearListeners() {
@@ -620,7 +681,6 @@
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
         if (blob && blob.size > 0) return { blob, contentType: 'image/jpeg' };
       } catch (_) {}
-
       return { blob: file, contentType: file.type || 'image/jpeg' };
     }
 
@@ -656,16 +716,9 @@
             return { url, path, time: getCurrentTimeString(), storageFallback: false };
           } catch (_) {}
         }
-        // Fallback local comprimido para no bloquear la operación si Storage devuelve storage/unknown
         const { blob: tinyBlob } = await compressToBlob(file, 640, 0.58);
         const dataUrl = await blobToDataUrl(tinyBlob);
-        return {
-          url: dataUrl,
-          path: null,
-          time: getCurrentTimeString(),
-          storageFallback: true,
-          storageError: err?.code || 'storage/unknown'
-        };
+        return { url: dataUrl, path: null, time: getCurrentTimeString(), storageFallback: true };
       }
     }
 
@@ -705,7 +758,6 @@
       const regFields = document.getElementById('register-fields');
       const submitBtn = document.getElementById('auth-submit-btn');
       document.getElementById('auth-error').classList.add('hidden');
-
       if (mode === 'login') {
         loginBtn.className = 'py-2 text-xs font-semibold rounded-lg bg-white text-neutral-900 shadow-sm transition-all';
         regBtn.className = 'py-2 text-xs font-semibold rounded-lg text-neutral-500 transition-all';
@@ -736,21 +788,15 @@
           const store = document.getElementById('auth-store').value.trim() || 'Sin asignar';
           const cred = await createUserWithEmailAndPassword(auth, email, password);
           await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', cred.user.uid), {
-            uid: cred.user.uid,
-            name,
-            store,
-            email,
-            role: 'demostradora',
-            createdAt: new Date().toISOString()
+            uid: cred.user.uid, name, store, email, role: 'demostradora', createdAt: new Date().toISOString()
           });
+          await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', cred.user.uid), {
+            uid: cred.user.uid, initial: DEFAULT_GA_STOCK, remaining: DEFAULT_GA_STOCK, locked: true, updatedAt: new Date().toISOString()
+          }, { merge: true });
           showToast('Cuenta creada correctamente');
         }
       } catch (err) {
-        errEl.textContent = err.code === 'auth/invalid-credential'
-          ? 'Correo o contraseña incorrectos.'
-          : err.code === 'auth/email-already-in-use'
-          ? 'Este correo ya está registrado.'
-          : err.message;
+        errEl.textContent = err.code === 'auth/invalid-credential' ? 'Correo o contraseña incorrectos.' : err.message;
         errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
@@ -775,27 +821,13 @@
       ];
       mapping.forEach((m) => {
         (norm[m.key] || []).forEach((p, idx) => {
-          items.push({
-            src: p.url,
-            path: p.path || null,
-            field: m.key,
-            index: idx,
-            canjeIndex: null,
-            label: `${m.label} #${idx + 1} · ${norm.name || ''} (${norm.date || ''})`
-          });
+          items.push({ src: p.url, path: p.path || null, field: m.key, index: idx, canjeIndex: null, label: `${m.label} #${idx + 1} · ${norm.name || ''} (${norm.date || ''})` });
         });
       });
       (norm.giveAwaysCanjes || []).forEach((c, idx) => {
         ['canje', 'ticket', 'cliente'].forEach((k) => {
           (c[k] || []).forEach((p, pIdx) => {
-            items.push({
-              src: p.url,
-              path: p.path || null,
-              field: k,
-              index: pIdx,
-              canjeIndex: idx,
-              label: `Canje #${idx + 1} ${k} #${pIdx + 1} · ${norm.name || ''} (${norm.date || ''})`
-            });
+            items.push({ src: p.url, path: p.path || null, field: k, index: pIdx, canjeIndex: idx, label: `Canje #${idx + 1} ${k} #${pIdx + 1} · ${norm.name || ''} (${norm.date || ''})` });
           });
         });
       });
@@ -840,9 +872,7 @@
       document.getElementById('lightbox-next').classList.toggle('hidden', lightboxImages.length <= 1);
       document.getElementById('lightbox-delete-btn').classList.toggle('hidden', !(lightboxContext && current.field));
       document.getElementById('lightbox-thumbs').innerHTML = lightboxImages.length > 1
-        ? lightboxImages.map((img, i) => `
-            <img src="${img.src}" onclick="lightboxIndex=${i}; renderLightbox();" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 transition ${i === lightboxIndex ? 'border-white scale-105' : 'border-transparent opacity-50'}" />
-          `).join('')
+        ? lightboxImages.map((img, i) => `<img src="${img.src}" onclick="lightboxIndex=${i}; renderLightbox();" class="w-12 h-12 rounded-lg object-cover cursor-pointer border-2 transition ${i === lightboxIndex ? 'border-white scale-105' : 'border-transparent opacity-50'}" />`).join('')
         : '';
       safeIcons();
     }
@@ -883,7 +913,6 @@
       const files = Array.from(event.target.files || []);
       event.target.value = '';
       if (!files.length || !currentUser) return;
-
       setSaveIndicator(true, `Subiendo ${files.length}...`);
       let uploadedCount = 0;
       let fallbackCount = 0;
@@ -899,11 +928,7 @@
         if (field === 'salida' && !currentReport.salidaTime) currentReport.salidaTime = getCurrentTimeString();
         renderDemoUI();
         await saveCurrentReport(false);
-        showToast(
-          fallbackCount
-            ? `${uploadedCount} foto(s) guardada(s) (respaldo local por Storage)`
-            : `${uploadedCount} foto(s) subida(s) a la nube`
-        );
+        showToast(fallbackCount ? `${uploadedCount} foto(s) guardada(s) (respaldo local)` : `${uploadedCount} foto(s) subida(s)`);
       } catch (e) {
         setSaveIndicator(false);
         showToast(`Error al subir (${e?.code || e?.message || 'error'})`);
@@ -914,27 +939,20 @@
       const list = currentReport[field] || [];
       const item = list[index];
       if (!item) return;
-      try {
-        await safeDeleteStoragePath(item.path);
-        list.splice(index, 1);
-        renderDemoUI();
-        await saveCurrentReport(false);
-        showToast('Foto eliminada');
-      } catch (_) {
-        showToast('No se pudo eliminar la foto');
-      }
+      await safeDeleteStoragePath(item.path);
+      list.splice(index, 1);
+      renderDemoUI();
+      await saveCurrentReport(false);
+      showToast('Foto eliminada');
     };
 
     window.adjustGiveAways = async (delta) => {
-      if (currentReport.giveAwaysLocked) {
-        showToast('Inventario bloqueado: solo se descuenta con canjes');
+      if (persistentInventory.locked) {
+        showToast('Saldo fijo bloqueado: solo se descuenta con canjes');
         return;
       }
-      currentReport.giveAwaysRestantes = Math.max(0, (currentReport.giveAwaysRestantes || 0) + delta);
-      if (currentReport.giveAwaysRestantes >= DEFAULT_GA_STOCK) {
-        currentReport.giveAwaysInicial = currentReport.giveAwaysRestantes;
-        currentReport.giveAwaysLocked = true;
-      }
+      const next = Math.max(0, (persistentInventory.remaining ?? DEFAULT_GA_STOCK) + delta);
+      await savePersistentInventory(currentUser.uid, next, persistentInventory.initial, persistentInventory.locked);
       renderDemoUI();
       await saveCurrentReport(false);
     };
@@ -943,22 +961,15 @@
       const files = Array.from(event.target.files || []);
       event.target.value = '';
       if (!files.length || !currentUser) return;
-
       setSaveIndicator(true, 'Subiendo canje...');
-      let fallbackCount = 0;
       try {
         for (const file of files) {
           const uploaded = await uploadPhotoToStorage(file, `canjes/${key}`);
           draftGiveAway[key].push(uploaded);
-          if (uploaded.storageFallback) fallbackCount++;
         }
         setSaveIndicator(false);
         renderDraftGiveAwayUI();
-        showToast(
-          fallbackCount
-            ? `${files.length} foto(s) en ${key} (respaldo local)`
-            : `${files.length} foto(s) lista(s) en ${key}`
-        );
+        showToast(`${files.length} foto(s) lista(s) en ${key}`);
       } catch (e) {
         setSaveIndicator(false);
         showToast(`Error al subir (${e?.code || e?.message || 'error'})`);
@@ -992,7 +1003,9 @@
     window.addGiveAwayEntry = async () => {
       const total = draftGiveAway.canje.length + draftGiveAway.ticket.length + draftGiveAway.cliente.length;
       if (!total) { showToast('Sube al menos una foto para registrar el canje'); return; }
-      if ((currentReport.giveAwaysRestantes || 0) <= 0) { showToast('Ya no quedan Give Aways restantes'); return; }
+      const remaining = persistentInventory.remaining ?? DEFAULT_GA_STOCK;
+      if (remaining <= 0) { showToast('Ya no quedan Give Aways restantes'); return; }
+
       currentReport.giveAwaysCanjes = currentReport.giveAwaysCanjes || [];
       currentReport.giveAwaysCanjes.unshift({
         id: Date.now(),
@@ -1001,7 +1014,7 @@
         ticket: [...draftGiveAway.ticket],
         cliente: [...draftGiveAway.cliente]
       });
-      currentReport.giveAwaysRestantes = Math.max(0, (currentReport.giveAwaysRestantes || 0) - 1);
+      await savePersistentInventory(currentUser.uid, remaining - 1, persistentInventory.initial, persistentInventory.locked);
       draftGiveAway = { canje: [], ticket: [], cliente: [] };
       renderDraftGiveAwayUI();
       renderDemoUI();
@@ -1016,6 +1029,9 @@
         currentReport.name = currentProfile?.name || 'Demostradora';
         currentReport.store = currentProfile?.store || '';
         currentReport.date = todayStr;
+        currentReport.giveAwaysInicial = persistentInventory.initial ?? DEFAULT_GA_STOCK;
+        currentReport.giveAwaysRestantes = persistentInventory.remaining ?? DEFAULT_GA_STOCK;
+        currentReport.giveAwaysLocked = persistentInventory.locked ?? true;
         currentReport.updatedAt = new Date().toISOString();
         const reportId = `${currentUser.uid}_${todayStr}`;
         await setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId), currentReport, { merge: true });
@@ -1054,15 +1070,15 @@
       document.getElementById('demo-welcome').textContent = `Hola, ${currentProfile?.name || 'Demostradora'}`;
       document.getElementById('stat-entrada').textContent = currentReport.entradaTime || '—';
       document.getElementById('stat-salida').textContent = currentReport.salidaTime || '—';
-      const remaining = currentReport.giveAwaysRestantes ?? DEFAULT_GA_STOCK;
+      const remaining = persistentInventory.remaining ?? currentReport.giveAwaysRestantes ?? DEFAULT_GA_STOCK;
       document.getElementById('stat-giveaways').textContent = remaining;
       document.getElementById('giveaways-count').textContent = remaining;
 
-      const locked = !!currentReport.giveAwaysLocked;
+      const locked = !!persistentInventory.locked;
       document.getElementById('btn-ga-minus').disabled = locked || remaining <= 0;
       document.getElementById('btn-ga-plus').disabled = locked;
       document.getElementById('giveaways-lock-hint').textContent = locked
-        ? `Bloqueado (Inicial: ${currentReport.giveAwaysInicial ?? DEFAULT_GA_STOCK}) · Se descuenta al canjear`
+        ? `Saldo fijo (Base: ${persistentInventory.initial ?? DEFAULT_GA_STOCK}) · Se descuenta al canjear`
         : 'Ajuste manual habilitado';
       document.getElementById('btn-register-canje').disabled = remaining <= 0;
 
@@ -1109,9 +1125,7 @@
                   <span class="text-neutral-400">${c.time || ''}</span>
                 </div>
                 <div class="flex gap-2 overflow-x-auto no-scrollbar">
-                  ${imgs.map((p) => `
-                    <img src="${p.url}" onclick="openPhotoModal('${p.url}', '${p.tag}')" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-100" />
-                  `).join('')}
+                  ${imgs.map((p) => `<img src="${p.url}" onclick="openPhotoModal('${p.url}', '${p.tag}')" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-100" />`).join('')}
                 </div>
               </div>
             `;
@@ -1141,13 +1155,7 @@
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700">${photos.length} fotos</span>
             </div>
             ${r.comentariosPDV ? `<p class="text-xs bg-neutral-50 p-2 rounded-xl text-neutral-700">${r.comentariosPDV}</p>` : ''}
-            ${photos.length ? `
-              <div class="flex gap-2 overflow-x-auto no-scrollbar pt-1">
-                ${photos.map((p, idx) => `
-                  <img src="${p.src}" onclick="openReportGallery('demo', '${rid}', ${idx})" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-200" />
-                `).join('')}
-              </div>
-            ` : ''}
+            ${photos.length ? `<div class="flex gap-2 overflow-x-auto no-scrollbar pt-1">${photos.map((p, idx) => `<img src="${p.src}" onclick="openReportGallery('demo', '${rid}', ${idx})" class="w-16 h-16 shrink-0 rounded-lg object-cover cursor-pointer border border-neutral-200" />`).join('')}</div>` : ''}
           </div>
         `;
       }).join('');
@@ -1158,36 +1166,24 @@
       const isReports = tab === 'reports';
       document.getElementById('admin-section-reports').classList.toggle('hidden', !isReports);
       document.getElementById('admin-section-users').classList.toggle('hidden', isReports);
-      document.getElementById('admin-tab-btn-reports').className = isReports
-        ? 'px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-900 text-white'
-        : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600';
-      document.getElementById('admin-tab-btn-users').className = !isReports
-        ? 'px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-900 text-white'
-        : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600';
+      document.getElementById('admin-tab-btn-reports').className = isReports ? 'px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-900 text-white' : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600';
+      document.getElementById('admin-tab-btn-users').className = !isReports ? 'px-4 py-2 rounded-xl text-xs font-semibold bg-neutral-900 text-white' : 'px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-neutral-200 text-neutral-600';
     };
 
     function subscribeAdminRealtime() {
-      const unsubUsers = onSnapshot(
-        collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'),
-        (snap) => {
-          allAdminUsers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
-          renderAdminUsers();
-        },
-        (err) => showToast('Error usuarios: ' + err.message)
-      );
+      const unsubUsers = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'users'), (snap) => {
+        allAdminUsers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById('admin-stat-users').textContent = allAdminUsers.filter((u) => u.role !== 'admin').length;
+        renderAdminUsers();
+      });
 
-      const unsubReports = onSnapshot(
-        collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
-        (snap) => {
-          allAdminReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-          document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
-          document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
-          document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
-          renderAdminReports();
-        },
-        (err) => showToast('Error reportes: ' + err.message)
-      );
+      const unsubReports = onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), (snap) => {
+        allAdminReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        document.getElementById('admin-stat-reports').textContent = allAdminReports.length;
+        document.getElementById('admin-stat-canjes').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysCanjes?.length || 0), 0);
+        document.getElementById('admin-stat-remaining').textContent = allAdminReports.reduce((acc, r) => acc + (r.giveAwaysRestantes || 0), 0);
+        renderAdminReports();
+      });
 
       unsubscribers.push(unsubUsers, unsubReports);
     }
@@ -1202,35 +1198,38 @@
       });
     }
 
-    window.adminDeleteUser = async (uid, userLabel) => {
-      if (!uid) return;
-      if (uid === currentUser?.uid) { showToast('No puedes eliminar tu propio perfil de admin'); return; }
-      if (!confirm(`¿Eliminar el perfil de ${userLabel} y sus reportes/fotos?`)) return;
-      try {
-        const qReports = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', uid));
-        const snap = await getDocs(qReports);
-        for (const docSnap of snap.docs) {
-          for (const p of extractReportPhotos(docSnap.data())) await safeDeleteStoragePath(p.path);
-          await deleteDoc(docSnap.ref);
-        }
-        await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', uid));
-        showToast('Usuario eliminado');
-      } catch (e) {
-        showToast('Error al eliminar usuario: ' + e.message);
-      }
-    };
-
     window.adminSetGiveAways = async (reportId) => {
+      const report = allAdminReports.find((r) => `${r.uid}_${r.date}` === reportId);
       const input = document.getElementById(`admin-ga-${reportId}`);
-      if (!input) return;
+      if (!report || !input) return;
       const val = Math.max(0, parseInt(input.value, 10) || 0);
       const locked = document.getElementById(`admin-ga-lock-${reportId}`)?.checked ?? true;
+
+      await setDoc(
+        doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', report.uid),
+        { uid: report.uid, initial: val, remaining: val, locked, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
       await setDoc(
         doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', reportId),
         { giveAwaysInicial: val, giveAwaysRestantes: val, giveAwaysLocked: locked, updatedAt: new Date().toISOString() },
         { merge: true }
       );
-      showToast(`Give Aways actualizados a ${val}`);
+      showToast(`Saldo fijo de Give Aways actualizado a ${val}`);
+    };
+
+    window.adminDeleteUser = async (uid, userLabel) => {
+      if (!uid || uid === currentUser?.uid) return;
+      if (!confirm(`¿Eliminar el perfil de ${userLabel} y sus reportes/fotos?`)) return;
+      const qReports = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', uid));
+      const snap = await getDocs(qReports);
+      for (const docSnap of snap.docs) {
+        for (const p of extractReportPhotos(docSnap.data())) await safeDeleteStoragePath(p.path);
+        await deleteDoc(docSnap.ref);
+      }
+      await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', uid)).catch(() => {});
+      await deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', uid));
+      showToast('Usuario eliminado');
     };
 
     window.adminDeletePhoto = async (reportId, canjeIndex, field, index) => {
@@ -1310,7 +1309,7 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 text-xs">
-              <span class="font-medium text-neutral-700">Stock GA:</span>
+              <span class="font-medium text-neutral-700">Stock fijo GA:</span>
               <input id="admin-ga-${rid}" type="number" min="0" value="${r.giveAwaysRestantes ?? DEFAULT_GA_STOCK}" class="w-20 px-2.5 py-1 bg-white border border-neutral-300 rounded-lg" />
               <label class="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer">
                 <input id="admin-ga-lock-${rid}" type="checkbox" ${r.giveAwaysLocked !== false ? 'checked' : ''} class="rounded" />
@@ -1370,17 +1369,10 @@
                 <p class="text-xs text-neutral-500 truncate">${u.email || ''}</p>
                 <p class="text-[11px] text-neutral-400 mt-0.5 truncate">${u.store || 'Sin tienda'}</p>
               </div>
-              <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full ${u.role === 'admin' ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-600'}">
-                ${u.role}
-              </span>
+              <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full ${u.role === 'admin' ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-600'}">${u.role}</span>
             </div>
             <div class="flex justify-end pt-2 border-t border-neutral-100">
-              ${isSelf
-                ? `<span class="text-[11px] text-neutral-400">Sesión actual</span>`
-                : `<button onclick="adminDeleteUser('${uid}', '${safeLabel}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-medium">
-                    <i data-lucide="user-x" class="w-3.5 h-3.5"></i> Eliminar usuario
-                  </button>`
-              }
+              ${isSelf ? `<span class="text-[11px] text-neutral-400">Sesión actual</span>` : `<button onclick="adminDeleteUser('${uid}', '${safeLabel}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-xs font-medium"><i data-lucide="user-x" class="w-3.5 h-3.5"></i> Eliminar usuario</button>`}
             </div>
           </div>
         `;
@@ -1402,9 +1394,7 @@
 
     // ==================== POWERPOINT (.pptx) ====================
     window.exportPowerPoint = async (singleReportId = null) => {
-      const targetReports = singleReportId
-        ? allAdminReports.filter((r) => `${r.uid}_${r.date}` === singleReportId)
-        : getFilteredAdminReports();
+      const targetReports = singleReportId ? allAdminReports.filter((r) => `${r.uid}_${r.date}` === singleReportId) : getFilteredAdminReports();
       if (!targetReports.length) { showToast('No hay reportes para exportar'); return; }
       showToast('Generando presentación PowerPoint...');
       try {
@@ -1482,7 +1472,26 @@
           document.getElementById('admin-app').classList.add('hidden');
           document.getElementById('demo-app').classList.remove('hidden');
           renderDraftGiveAwayUI();
+
+          await ensurePersistentInventory(user.uid);
+          currentReport = createEmptyReport();
           renderDemoUI();
+
+          const invRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', user.uid);
+          const unsubInv = onSnapshot(invRef, (snap) => {
+            if (snap.exists()) {
+              const d = snap.data();
+              persistentInventory = {
+                initial: typeof d.initial === 'number' ? d.initial : DEFAULT_GA_STOCK,
+                remaining: typeof d.remaining === 'number' ? d.remaining : DEFAULT_GA_STOCK,
+                locked: typeof d.locked === 'boolean' ? d.locked : true
+              };
+              currentReport.giveAwaysInicial = persistentInventory.initial;
+              currentReport.giveAwaysRestantes = persistentInventory.remaining;
+              currentReport.giveAwaysLocked = persistentInventory.locked;
+              renderDemoUI();
+            }
+          });
 
           const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
           const unsubToday = onSnapshot(
@@ -1492,38 +1501,24 @@
                 const remote = normalizeReport(snap.data());
                 if (document.activeElement?.id === 'input-comentarios-pdv') remote.comentariosPDV = currentReport.comentariosPDV;
                 if (document.activeElement?.id === 'input-competencia-notas') remote.competenciaNotas = currentReport.competenciaNotas;
+                remote.giveAwaysInicial = persistentInventory.initial;
+                remote.giveAwaysRestantes = persistentInventory.remaining;
+                remote.giveAwaysLocked = persistentInventory.locked;
                 currentReport = remote;
               } else {
                 currentReport = createEmptyReport();
               }
               renderDemoUI();
-            },
-            async (err) => {
-              console.warn('onSnapshot report error:', err);
-              try {
-                const snap = await getDoc(reportRef);
-                if (snap.exists()) currentReport = normalizeReport(snap.data());
-                renderDemoUI();
-              } catch (_) {}
             }
           );
 
-          const qHistory = query(
-            collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'),
-            where('uid', '==', user.uid)
-          );
-          const unsubHistory = onSnapshot(
-            qHistory,
-            (snap) => {
-              myHistoryReports = snap.docs
-                .map((d) => normalizeReport(d.data()))
-                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-              renderDemoHistory();
-            },
-            (err) => console.warn('Historial listener:', err)
-          );
+          const qHistory = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', user.uid));
+          const unsubHistory = onSnapshot(qHistory, (snap) => {
+            myHistoryReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            renderDemoHistory();
+          });
 
-          unsubscribers.push(unsubToday, unsubHistory);
+          unsubscribers.push(unsubInv, unsubToday, unsubHistory);
         }
         safeIcons();
       } catch (err) {
