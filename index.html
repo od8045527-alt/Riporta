@@ -613,7 +613,6 @@
           return persistentInventory;
         }
 
-        // Si ya existían reportes previos, tomar el saldo más reciente para no resetear a 10
         let seedRemaining = DEFAULT_GA_STOCK;
         let seedInitial = DEFAULT_GA_STOCK;
         if (latestReport && typeof latestReport.giveAwaysRestantes === 'number') {
@@ -1439,6 +1438,10 @@
     // ==================== AUTH LISTENER ====================
     onAuthStateChanged(auth, async (user) => {
       clearListeners();
+      const loaderTimeout = setTimeout(() => {
+        document.getElementById('global-loader').classList.add('hidden');
+      }, 4500);
+
       try {
         if (!user) {
           currentUser = null;
@@ -1453,7 +1456,7 @@
         currentUser = user;
         const profileRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'users', user.uid);
         let profileSnap = null;
-        try { profileSnap = await getDoc(profileRef); } catch (_) {}
+        try { profileSnap = await getDoc(profileRef); } catch (e) { console.warn('Perfil Firestore:', e); }
 
         if (profileSnap?.exists()) {
           currentProfile = profileSnap.data();
@@ -1473,25 +1476,37 @@
           document.getElementById('demo-app').classList.remove('hidden');
           renderDraftGiveAwayUI();
 
-          await ensurePersistentInventory(user.uid);
           currentReport = createEmptyReport();
           renderDemoUI();
 
-          const invRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', user.uid);
-          const unsubInv = onSnapshot(invRef, (snap) => {
-            if (snap.exists()) {
-              const d = snap.data();
-              persistentInventory = {
-                initial: typeof d.initial === 'number' ? d.initial : DEFAULT_GA_STOCK,
-                remaining: typeof d.remaining === 'number' ? d.remaining : DEFAULT_GA_STOCK,
-                locked: typeof d.locked === 'boolean' ? d.locked : true
-              };
-              currentReport.giveAwaysInicial = persistentInventory.initial;
-              currentReport.giveAwaysRestantes = persistentInventory.remaining;
-              currentReport.giveAwaysLocked = persistentInventory.locked;
+          ensurePersistentInventory(user.uid)
+            .then((inv) => {
+              currentReport.giveAwaysInicial = inv.initial;
+              currentReport.giveAwaysRestantes = inv.remaining;
+              currentReport.giveAwaysLocked = inv.locked;
               renderDemoUI();
-            }
-          });
+            })
+            .catch(() => {});
+
+          const invRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'inventory', user.uid);
+          const unsubInv = onSnapshot(
+            invRef,
+            (snap) => {
+              if (snap.exists()) {
+                const d = snap.data();
+                persistentInventory = {
+                  initial: typeof d.initial === 'number' ? d.initial : DEFAULT_GA_STOCK,
+                  remaining: typeof d.remaining === 'number' ? d.remaining : DEFAULT_GA_STOCK,
+                  locked: typeof d.locked === 'boolean' ? d.locked : true
+                };
+                currentReport.giveAwaysInicial = persistentInventory.initial;
+                currentReport.giveAwaysRestantes = persistentInventory.remaining;
+                currentReport.giveAwaysLocked = persistentInventory.locked;
+                renderDemoUI();
+              }
+            },
+            (err) => console.warn('Inventory listener:', err)
+          );
 
           const reportRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'reports', `${user.uid}_${todayStr}`);
           const unsubToday = onSnapshot(
@@ -1509,14 +1524,24 @@
                 currentReport = createEmptyReport();
               }
               renderDemoUI();
+            },
+            (err) => {
+              console.warn('Today listener:', err);
+              showToast('Sin acceso a reporte en vivo');
             }
           );
 
           const qHistory = query(collection(db, 'artifacts', APP_ID, 'public', 'data', 'reports'), where('uid', '==', user.uid));
-          const unsubHistory = onSnapshot(qHistory, (snap) => {
-            myHistoryReports = snap.docs.map((d) => normalizeReport(d.data())).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-            renderDemoHistory();
-          });
+          const unsubHistory = onSnapshot(
+            qHistory,
+            (snap) => {
+              myHistoryReports = snap.docs
+                .map((d) => normalizeReport(d.data()))
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+              renderDemoHistory();
+            },
+            (err) => console.warn('Historial listener:', err)
+          );
 
           unsubscribers.push(unsubInv, unsubToday, unsubHistory);
         }
@@ -1525,6 +1550,7 @@
         document.getElementById('auth-screen').classList.remove('hidden');
         showToast('Error al iniciar: ' + err.message);
       } finally {
+        clearTimeout(loaderTimeout);
         document.getElementById('global-loader').classList.add('hidden');
       }
     });
